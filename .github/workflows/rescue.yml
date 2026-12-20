@@ -1,0 +1,33 @@
+name: Build mars rescue ISO
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - name: Build and encrypt rescue ISO
+        working-directory: p1-rescue-usb
+        env:
+          RESCUE_AGE_KEY: ${{ secrets.RESCUE_AGE_KEY }}
+        run: |
+          test -n "$RESCUE_AGE_KEY"
+          pkgs="github:NixOS/nixpkgs/$(jq -er '.nodes.nixpkgs.locked.rev' flake.lock)"
+          nix shell "$pkgs#age" "$pkgs#sops" -c bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mars-rescue
+          path: |
+            p1-rescue-usb/mars-rescue.iso.age
+            p1-rescue-usb/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

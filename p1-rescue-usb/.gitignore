@@ -1,0 +1,7 @@
+/result*
+/*.iso
+/SHA256SUMS
+
+/*.iso.age
+/rescue.pub
+/rescue.key

@@ -1,0 +1,12 @@
+{
+  "name": "nas-p2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "download": "bun download.ts"
+  },
+  "dependencies": {
+    "hacksh": "^0.34.0",
+    "zod": "^4.6.7"
+  }
+}
