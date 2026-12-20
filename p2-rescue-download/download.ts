@@ -9,7 +9,7 @@ const iso = "mars-rescue.iso";
 
 await runMain(defineCommand({
   name: "download",
-  description: "最新の mars-rescue Artifact を検証・復号して p2 に保存する",
+  description: "最新の mars-rescue Artifact を検証・復号して p2-rescue-download に保存する",
   args: z.object({}),
   async run({ exec, output }) {
     await exec("age-keygen", ["-y", key]);

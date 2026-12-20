@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nas-p2",
+      "name": "nas-p2-rescue-download",
       "dependencies": {
         "hacksh": "^0.34.0",
         "zod": "^4.6.7",
