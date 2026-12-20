@@ -1,12 +1,16 @@
-# レスキュー ISO の取得
+[日本語](README.ja.md)
 
-Bun、GitHub CLI（認証済み）、age、shasum と [レスキュー鍵](../docs/keys.md) を用意し、リポジトリ直下で実行する。
+# Phase 2 — Download the rescue ISO
+
+Check that the latest `mars-rescue` artifact came from a trusted build. Install Bun, authenticate GitHub CLI and prepare age, shasum and the [rescue key](../docs/keys.md). From the repository root run the following commands.
 
 ```sh
 bun install --cwd p2-rescue-download --frozen-lockfile
 bun run --cwd p2-rescue-download download
 ```
 
-GitHub Actions から最新の `mars-rescue` を取得し、SHA-256 を確認して `secrets/rescue.key` で復号する。成功時のみ `p2-rescue-download/mars-rescue.iso` を置き換える。ISO と一時ファイルは Git 管理外。
+The command checks SHA-256 and decrypts the artifact using `secrets/rescue.key`. It replaces `p2-rescue-download/mars-rescue.iso` only on success. Git ignores the ISO and temporary files. Artifacts expire after one day. Repeat [Phase 1](../p1-rescue-usb/README.md) if needed.
 
-成果物の保存期間は 1 日。期限切れの場合は [ビルド手順](../p1-rescue-usb/README.md) に従って再生成する。
+## Write the USB
+
+Check the USB device and capacity before flashing the ISO with balenaEtcher or a similar tool. Flashing erases the selected device. Follow the [Phase 1 boot instructions](../p1-rescue-usb/README.md) to verify the SSH host key, then continue to [Phase 3](../p3-disk-backup/README.md).

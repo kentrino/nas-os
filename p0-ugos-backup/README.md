@@ -1,25 +1,25 @@
-# Phase 0 — UGOS 稼働中の設定バックアップ
+[日本語](README.ja.md)
 
-Mac の `~/backup-all.sh` と `~/backups-scripts` はこのディレクトリの同名ファイル、ディレクトリへのリンク。このディレクトリからは `./backup-all.sh` でも実行できる。保存先は Mac のリポジトリ直下の `backup/`。外付けディスクを使う場合はマウントを確認し、`BACKUP_ROOT` に保存先の絶対パスを設定する。
+# Phase 0 — Back up the running UGOS system
 
-## 実行方法
+Run this on the Mac before changing settings or shutting down UGOS. Check that `ssh mars` connects to UGOS and that OpenSSL, zstd, shasum and tar are installed. From this directory, run the command below and enter the NAS sudo password when prompted.
 
-Mac のターミナルで `~/backup-all.sh live` を実行し、mars の sudo パスワードを入力する。設定を変更する前に実行する。
+```sh
+./backup-all.sh live
+```
 
-| スクリプト | 主な取得内容 |
+On the original Mac, `~/backup-all.sh` and `~/backups-scripts` link to the launcher and its scripts. A fresh checkout can use the command above directly.
+
+| Collector | Contents |
 | --- | --- |
-| dump-system.sh | OS、ネットワーク、サービス、パッケージ、/etc、UGREEN 設定、cron |
-| dump-storage.sh | NVMe のパーティション表、RAID メタデータ、LVM 構成 |
-| dump-shares.sh | ユーザー、グループ、共有直下の ACL、Samba |
-| dump-docker.sh | コンテナ構成、イメージ一覧、ネットワーク、ボリューム定義 |
-| dump-postgres.sh | ローカル PostgreSQL の論理ダンプ（postgres ユーザー、5432 番） |
+| dump-system.sh | OS, network, services, packages, /etc, UGREEN settings and cron |
+| dump-storage.sh | NVMe partition table, RAID metadata and LVM layout |
+| dump-shares.sh | Accounts, groups, share root ACLs and Samba |
+| dump-docker.sh | Containers, image list, network and volume definitions |
+| dump-postgres.sh | Logical PostgreSQL dump as postgres on port 5432 |
 
-NAS の `/volume2/mars-backup-日時-識別子/` に設定アーカイブを残し、Mac にコピーして SHA-256 を照合する。各項目の結果はアーカイブの `status.txt` に記録する。FAILED があれば部分バックアップとして扱い、エラーを確認して再取得する。PostgreSQL の認証やアプリの状態によっては取得できない。稼働中のファイルは同一時点のスナップショットではない。
+The Mac sends the scripts over SSH, copies the compressed archive from `/volume2/mars-backup-<timestamp>-<id>/` to the repository's `backup/` directory and checks SHA-256. To use an external disk, verify its mount and set `BACKUP_ROOT` to an absolute directory there.
 
-## 保管上の注意
+Review `status.txt` in the archive. Resolve any FAILED results, including database authentication errors, and rerun before proceeding. Live files may change during collection. Back up shared files, Docker volume contents and application data separately.
 
-設定アーカイブは圧縮のみで、パスワードハッシュ、秘密鍵、環境変数などを含み得る。暗号化済みの保存先を使い、検証後は NAS 上のコピーの保管要否を判断する。HDD の共有ファイル、Docker のボリューム内容、アプリデータ全体は別途保全する。
-
-## 次の手順
-
-全項目の成功を確認してから [Phase 1 のレスキュー USB](../p1-rescue-usb/README.md) に進む。NVMe の全体イメージは UGOS 停止後に取得する。
+The archive may include password hashes, keys and environment variables. Use encrypted storage and decide whether to keep the NAS copy after verification. Continue with [Phase 1](../p1-rescue-usb/README.md).
