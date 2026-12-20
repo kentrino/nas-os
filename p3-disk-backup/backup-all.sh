@@ -5,6 +5,8 @@ umask 077
 ip=${1:?Specify rescue IP}
 [[ $ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
+device=$(cat "$repo/p4-nixos-install/os-device.local")
+[[ $device =~ ^/dev/disk/by-id/nvme-eui[.][0-9a-f]{16}$ ]] || exit 1
 base="${BACKUP_ROOT:-$repo/backup}"
 mkdir -p "$base"
 cd "$base"
@@ -20,7 +22,7 @@ echo "Mac: $PWD"
 collect() {
   cat "$repo/p3-disk-backup/scripts/"{preflight,"$1"}.sh |
     ssh -T -i "$HOME/.ssh/mars" -o IdentitiesOnly=yes -o HostKeyAlias=mars-rescue \
-      -o StrictHostKeyChecking=yes "root@$ip" bash -seu -- "$size"
+      -o StrictHostKeyChecking=yes "root@$ip" bash -seu -- "$size" "$device"
 }
 collect dump-disks > disks.json
 collect dump-raid > raid.txt

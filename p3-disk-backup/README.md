@@ -4,6 +4,10 @@
 
 Use the [Phase 2 USB](../p2-rescue-download/README.md) and complete the [Phase 1 SSH checks](../p1-rescue-usb/README.md). Verify the console fingerprint and save the host key under `mars-rescue`. Keep all four HDDs connected to collect both RAID pairs.
 
+## NVMe identity
+
+`../p4-nixos-install/os-device.local` contains the full `/dev/disk/by-id/nvme-eui.…` path on one line. This Mac is configured. Restore this Git-ignored file from a trusted copy on another Mac. Check `ls -l /dev/disk/by-id/nvme-eui.*` on the rescue system against capacity and serial. Use the whole disk link. Use `path:$PWD` in the Phase 4 directory for Nix commands to include the local file. Backup metadata includes the device ID.
+
 ## Run on the Mac
 
 Install zstd and have SSH, shasum and `~/.ssh/mars` available. Allow 125 GiB on encrypted storage. The image is compressed and contains sensitive data. From this directory replace the example IP with the rescue address.
@@ -28,3 +32,5 @@ Open the printed directory under the repository's `backup/nvme-<UTC timestamp>/`
 Never restore a partial file. On read errors, consider ddrescue before retrying. Checksums and length alone cannot prove bootability. Test recovery on a spare disk and back up HDD contents separately before overwriting any original disk.
 
 Run `bash test.sh` to test with simulated SSH and disks.
+
+After testing recovery, continue to [Phase 4 preparation](../p4-nixos-install/README.md).
