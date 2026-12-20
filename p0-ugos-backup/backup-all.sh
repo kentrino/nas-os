@@ -6,7 +6,7 @@ repo="$(cd "$scripts/../.." && pwd -P)"
 base="${BACKUP_ROOT:-$repo/backup}"
 case ${1:-live} in
   live) ;;
-  offline) exec bash "$scripts/../../p1-rescue-usb/dump-ugreen-os-partition.sh" "${2:?Specify rescue IP}" ;;
+  offline) exec bash "$repo/p3-disk-backup/backup-all.sh" "${2:?Specify rescue IP}" ;;
   *) echo 'Usage: backup-all.sh [live | offline RESCUE_IP]' >&2; exit 2 ;;
 esac
 stamp="$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 4)"
