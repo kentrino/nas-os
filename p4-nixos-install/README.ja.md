@@ -6,7 +6,7 @@
 
 ## NVMe の識別
 
-`os-device.local` に内蔵 NVMe の `/dev/disk/by-id/nvme-eui.…` を 1 行で保存する。この Mac では設定済み。Git 管理外のため、別の Mac では信頼できる控えから復元する。レスキュー環境で `ls -l /dev/disk/by-id/nvme-eui.*` を確認し、容量・シリアルと照合する。パーティションのリンクは使わない。Phase 4 の Nix コマンドはこのローカルファイルを含めるため、Phase 4 ディレクトリで `path:$PWD` を使う。バックアップには固有 ID が記録される。
+`../nixos/hosts/mars/os-device.local` に内蔵 NVMe の `/dev/disk/by-id/nvme-eui.…` を 1 行で保存する。この Mac では設定済み。Git 管理外のため、別の Mac では信頼できる控えから復元する。レスキュー環境で `ls -l /dev/disk/by-id/nvme-eui.*` を確認し、容量・シリアルと照合する。パーティションのリンクは使わない。ローカル設定を含めるため、Nix コマンドは `nixos/` で `path:$PWD` を使う。バックアップには固有 ID が記録される。
 
 ## 構成案
 
@@ -17,7 +17,7 @@
 
 ## Mac での確認
 
-このディレクトリで Nix（flakes 有効）、SOPS、SSH、jq、zstd、shasum を使う。必要に応じて `SOPS_BIN` に実行ファイルを指定する。
+このディレクトリで Python 3、Nix（flakes 有効）、SOPS、SSH、jq、zstd、shasum を使う。必要に応じて `SOPS_BIN` に実行ファイルを指定する。
 
 ```sh
 ./check.sh config
@@ -26,26 +26,43 @@
 
 構成の評価と Mac の鍵の照合、模擬テストを行う。Linux のビルドや実機の起動テストは別途必要。
 
-1. [Phase 0](../p0-ugos-backup/README.ja.md) の全項目を確認し、共有データも別媒体に保全する。[Phase 3](../p3-disk-backup/README.ja.md) の実際のディレクトリ名を指定する。
+## 準備と緊急 SSH 鍵
 
-   ```sh
-   ./check.sh backup ../backup/nvme-YYYYMMDDTHHMMSSZ
-   ```
+[Phase 0](../p0-ugos-backup/README.ja.md) の設定退避と [Phase 3](../p3-disk-backup/README.ja.md) の Level 2 検証を完了する。共有データは別途保全する。以下のディレクトリ名と IP は実際の値に置き換える。
 
-   3 ファイルの SHA-256、NVMe の容量、RAID メンバー数、展開サイズを確認する。RAID の UUID と役割を目視で照合し、予備ディスクで復旧を試す。
+```sh
+live=../backup/PHASE0_DIRECTORY
+image=../backup/nvme-YYYYMMDDTHHMMSSZ
+./check.sh backup "$image" "$live"
+```
 
-2. 電源を切り、ベイ位置を記録して HDD 4 台と他のストレージを外す。内蔵 NVMe とレスキュー USB だけで UEFI 起動する。[Phase 1](../p1-rescue-usb/README.ja.md) の手順で SSH ホスト鍵を再確認し、実際の IP を指定する。
+両バックアップのハッシュ、全収集項目の成功、NVMe の識別・展開サイズ・元ディスクの SHA-256 を確認する。RAID1 は 2 組のアレイ UUID、4 台のメンバー UUID、ペア、パーティション容量、役割 0/1 を照合する。イベント数は別途確認する。旧形式のバックアップは取り直す。
 
-   ```sh
-   ./check.sh rescue 192.168.0.191
-   ```
+初回だけ、パスフレーズを設定して通常の鍵と異なる緊急鍵を作り、別媒体にも安全に保管する。既存の鍵は上書きしない。
 
-   Phase 3 のシリアル・容量・使用状態の確認に加え、UEFI、USB 起動元、余分なディスクの有無を SSH 経由で確認する。
+```sh
+ssh-keygen -t ed25519 -f ../secrets/mars-recovery
+```
 
-## インストール時の引き継ぎ
+## インストール前チェック
 
-ここで止める。実行直前にディスクと復旧手段を再確認する。インストーラーのヘルプは `nix run "path:$PWD#installer" -- --help` で参照できる。
+NAS を停止し、ベイ位置を記録して HDD 4 台と他のストレージを外す。内蔵 NVMe とレスキュー USB だけで UEFI 起動し、[Phase 1](../p1-rescue-usb/README.ja.md) の手順でホスト鍵を確認する。
 
-実際の導入時は [nixos-anywhere](https://github.com/nix-community/nixos-anywhere/blob/main/docs/howtos/secrets.md) の対象をこの flake の `mars`、ビルド先を Linux にする。`--extra-files` 用の非公開一時ディレクトリをリポジトリ外に作り、`../secrets/sops.key` だけをその下の `var/lib/sops-nix/key.txt` に権限 600 で配置する。**初回の有効化前にこの鍵がないと SSH ログインできない。** 秘密鍵を Nix ストア、Git、レスキュー ISO に含めない。
+```sh
+ip=192.168.0.191
+./install.sh "$ip" "$live" "$image"
+```
 
-初回起動後は HDD を外したままコンソールでホスト鍵の指紋を確認し、`HostKeyAlias=mars-nixos` で接続してルートと EFI のマウント、再起動、SSH を検証する。
+既定は検査のみ。構成、両バックアップ、緊急鍵、USB 起動元と UEFI、NVMe の識別・使用状態、他ディスクの有無を確認する。検査が失敗したら停止する。
+
+**次の操作で UGOS は消える。** 導入時に限り上記コマンド末尾に `--erase-nvme` を追加し、端末で `ERASE MARS NVME` と入力する。確認後に接続先を再検査する。直接 disko や nixos-anywhere を起動すると検査を迂回する。自動再起動はしない。
+
+本番用 age 鍵と緊急用 SSH 公開鍵は一時ディレクトリから `--extra-files` で配置する。SSH 秘密鍵は Mac に残す。インストール後は HDD を外したまま USB を抜いて内蔵ディスクを起動し、コンソールで新しいホスト鍵を照合する。SSH が起動していれば SOPS が失敗しても次の鍵で入れる。
+
+```sh
+ssh -i ../secrets/mars-recovery -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
+```
+
+SSH 自体が起動しない場合はレスキュー USB から再起動し、本番の `/var/lib/sops-nix/key.txt` を確認する。通常鍵と緊急鍵の接続、マウント、再起動を検証してから HDD の移行に進む。緊急鍵の失効には NAS 上の `/var/lib/mars-recovery/authorized_keys` も更新する。
+
+インストール時は [本番 flake](../nixos/README.ja.md) でストレージを無効にする。NVMe 起動を確認してから [Phase 5](../p5-storage/README.ja.md) に進む。

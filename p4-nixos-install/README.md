@@ -6,7 +6,7 @@ Review the configuration and recovery options here. The checks never start the i
 
 ## NVMe identity
 
-`os-device.local` contains the full `/dev/disk/by-id/nvme-eui.…` path on one line. This Mac is configured. Restore this Git-ignored file from a trusted copy on another Mac. Check `ls -l /dev/disk/by-id/nvme-eui.*` on the rescue system against capacity and serial. Use the whole disk link. Use `path:$PWD` in the Phase 4 directory for Nix commands to include the local file. Backup metadata includes the device ID.
+`../nixos/hosts/mars/os-device.local` contains the full `/dev/disk/by-id/nvme-eui.…` path on one line. This Mac is configured. Restore this Git-ignored file from a trusted copy on another Mac. Check `ls -l /dev/disk/by-id/nvme-eui.*` on the rescue system against capacity and serial. Use the whole disk link. Use `path:$PWD` in the `nixos/` directory for Nix commands to include the local file. Backup metadata includes the device ID.
 
 ## Proposed layout
 
@@ -17,7 +17,7 @@ Review the configuration and recovery options here. The checks never start the i
 
 ## Checks from the Mac
 
-Run in this directory with Nix flakes, SOPS, SSH, jq, zstd and shasum. Set `SOPS_BIN` to the SOPS executable if necessary.
+Run in this directory with Python 3, Nix flakes, SOPS, SSH, jq, zstd and shasum. Set `SOPS_BIN` to the SOPS executable if necessary.
 
 ```sh
 ./check.sh config
@@ -26,26 +26,43 @@ Run in this directory with Nix flakes, SOPS, SSH, jq, zstd and shasum. Set `SOPS
 
 These evaluate the configuration, match the Mac keys and exercise fixtures. A Linux build and hardware boot test remain separate.
 
-1. Confirm all [Phase 0](../p0-ugos-backup/README.md) collectors succeeded and preserve shared data independently. Substitute the actual [Phase 3](../p3-disk-backup/README.md) directory.
+## Backup checks and emergency access
 
-   ```sh
-   ./check.sh backup ../backup/nvme-YYYYMMDDTHHMMSSZ
-   ```
+Complete [Phase 0](../p0-ugos-backup/README.md) and [Phase 3](../p3-disk-backup/README.md) through Level 2. Preserve shared data separately. Replace directory names and the IP below.
 
-   Check all three hashes, NVMe capacity, RAID member count and decompressed size. Review array UUIDs and roles manually and test restoration on a spare disk.
+```sh
+live=../backup/PHASE0_DIRECTORY
+image=../backup/nvme-YYYYMMDDTHHMMSSZ
+./check.sh backup "$image" "$live"
+```
 
-2. Power down, record bay positions and remove all four HDDs and other storage. Boot in UEFI mode with only the NVMe and rescue USB. Verify the SSH host key again per [Phase 1](../p1-rescue-usb/README.md) and substitute the real IP.
+The checks cover both manifests, collector results, NVMe identity, decompressed size and source SHA-256. They compare two RAID1 array UUIDs, four member UUIDs, pairings, partition sizes and roles 0/1. Check event counters separately. Repeat captures made with older scripts.
 
-   ```sh
-   ./check.sh rescue 192.168.0.191
-   ```
+Once, generate a distinct emergency SSH key with a passphrase and back it up securely on separate media. Never overwrite an existing key.
 
-   This runs the Phase 3 serial, size and device-use checks over SSH and checks UEFI, USB boot media and extra disks.
+```sh
+ssh-keygen -t ed25519 -f ../secrets/mars-recovery
+```
 
-## Installation handoff
+## Installation gate
 
-Stop here. Recheck device identity and recovery options immediately before deployment. Inspect the pinned installer with `nix run "path:$PWD#installer" -- --help`.
+Power down, record bay positions and disconnect all four HDDs and other storage. Boot in UEFI mode with only the internal NVMe and rescue USB. Verify the host key as in [Phase 1](../p1-rescue-usb/README.md).
 
-For deployment, target this flake's `mars` configuration with [nixos-anywhere](https://github.com/nix-community/nixos-anywhere/blob/main/docs/howtos/secrets.md) and build on Linux. Prepare a private temporary directory outside the repository for `--extra-files`. Copy only `../secrets/sops.key` to `var/lib/sops-nix/key.txt` beneath it with mode 600. **SSH login depends on that key being present before first activation.** Keep it out of the Nix store, Git and rescue ISO.
+```sh
+ip=192.168.0.191
+./install.sh "$ip" "$live" "$image"
+```
 
-Leave HDDs disconnected on first boot. Verify the new host fingerprint on the console and connect with `HostKeyAlias=mars-nixos`. Confirm root and EFI mounts, reboot and retest SSH before storage migration.
+The default run only checks configuration, backups, emergency key, USB boot source, UEFI, NVMe identity and use, and extra disks. Any failure stops the wrapper.
+
+**Deployment erases UGOS.** Only when ready, append `--erase-nvme` and enter `ERASE MARS NVME` at the terminal. The wrapper checks the target again after confirmation. Running disko or nixos-anywhere directly bypasses these checks. There is no automatic reboot.
+
+The wrapper stages the production age key and emergency SSH public key via `--extra-files`. SSH private keys remain on the Mac. Boot the installed disk without HDDs or USB and verify its new console host fingerprint. If SSH starts but SOPS fails, use the independent key.
+
+```sh
+ssh -i ../secrets/mars-recovery -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
+```
+
+If SSH cannot start, boot the rescue USB and inspect the installed system's `/var/lib/sops-nix/key.txt`. Check both logins, mounts and reboot before storage migration. Revocation also requires updating `/var/lib/mars-recovery/authorized_keys` on the NAS.
+
+The [production flake](../nixos/README.md) must keep storage disabled during installation. Continue to [Phase 5](../p5-storage/README.md) after verifying the NVMe boot.

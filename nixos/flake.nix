@@ -16,11 +16,20 @@
       modules = [
         disko.nixosModules.disko
         sops-nix.nixosModules.sops
-        ./disk.nix
-        ./configuration.nix
+        ./hosts/mars
       ];
     };
     packages = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" ]
-      (system: { installer = nixos-anywhere.packages.${system}.default; });
+      (system: {
+        # The upstream defaults precede --ssh-option, so OpenSSH would ignore
+        # a strict override. Fail the build if those defaults change.
+        installer = nixos-anywhere.packages.${system}.default.overrideAttrs (old: {
+          postFixup = (old.postFixup or "") + ''
+            substituteInPlace "$out/libexec/nixos-anywhere/nixos-anywhere.sh" \
+              --replace-fail 'UserKnownHostsFile=/dev/null' 'HostKeyAlias=mars-rescue' \
+              --replace-fail 'StrictHostKeyChecking=no' 'StrictHostKeyChecking=yes'
+          '';
+        });
+      });
   };
 }
