@@ -2,7 +2,7 @@
 
 # mars の NixOS 構成
 
-本番の設定はこの flake で管理する。初回導入は [Phase 4](../p4-nixos-install/README.ja.md)、既存データの接続は [Phase 5](../p5-storage/README.ja.md) を参照。
+本番の設定はこの flake で管理する。初回導入は [Phase 4](../install-script/src/install/README.ja.md)、既存データの接続は [Phase 5](../install-script/src/storage/README.ja.md) を参照。
 
 | パス | 役割 |
 | --- | --- |

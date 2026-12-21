@@ -2,7 +2,9 @@
 
 # Phase 1 — mars のレスキュー USB
 
-UGOS を停止した状態で内蔵 NVMe の全ディスクイメージを取得し、HDD の RAID メタデータを調べるための NixOS Live USB。事前に [Phase 0](../p0-ugos-backup/README.ja.md) で稼働中の設定を保存する。バックアップや OS のインストールは自動実行しない。
+Pleiades を使う場合は [専用 USB の作成と直接バックアップ](../install-script/src/usb/README.ja.md) に従う。Etcher で書き込むと Backup 領域も消える。
+
+UGOS を停止した状態で内蔵 NVMe の全ディスクイメージを取得し、HDD の RAID メタデータを調べるための NixOS Live USB。事前に [Phase 0](../install-script/src/backup/README.ja.md#live) で稼働中の設定を保存する。バックアップや OS のインストールは自動実行しない。
 
 ## 鍵の準備
 
@@ -26,7 +28,7 @@ sops encrypt --age "$(age-keygen -y "$SOPS_AGE_KEY_FILE")" --input-type binary -
 
 1. GitHub のリモート設定後、対象リポジトリを確認して一度だけ `gh secret set RESCUE_AGE_KEY < ../secrets/rescue.key` を実行する。
 2. このディレクトリと [ワークフロー](../.github/workflows/rescue.yml) を反映し、信頼できるブランチで **Actions → Build mars rescue ISO → Run workflow** を実行する。
-3. [Phase 2](../p2-rescue-download/README.ja.md) で取得・復号する。手動で行う場合は 1 日以内に Artifacts の `mars-rescue` をダウンロードし、このディレクトリに展開して実行する。
+3. [Phase 2](../install-script/src/download/README.ja.md) で取得・復号する。手動で行う場合は 1 日以内に Artifacts の `mars-rescue` をダウンロードし、このディレクトリに展開して実行する。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
@@ -37,7 +39,7 @@ shasum -a 256 -c SHA256SUMS &&
 
 ### ローカルでビルドする場合
 
-信頼できる x86_64 Linux の Nix ビルダーと age、sops、ssh-keygen、shasum を用意し、このディレクトリで `bash build.sh` を実行する。上と同じ手順で復号する。
+信頼できる x86_64 Linux の Nix ビルダーと Bun、age、sops、ssh-keygen、shasum を用意し、このディレクトリで `../install-script/src/mars.ts build` を実行する。上と同じ手順で復号する。
 
 ## USB から起動して SSH 接続する
 
@@ -75,4 +77,4 @@ ls /sys/block/md*
 
 この USB に書き込みを物理的に防ぐ機能はない。NVMe のイメージ、RAID 情報、HDD 上の実データはそれぞれ別に保全する。バックアップの保存先は Mac などの別媒体にし、検証が終わるまで内蔵ディスクを初期化しない。
 
-確認できたら Mac から [Phase 3](../p3-disk-backup/README.ja.md) を実行する。
+確認できたら Mac から [Phase 3](../install-script/src/backup/README.ja.md#disk) を実行する。

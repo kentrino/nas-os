@@ -57,7 +57,7 @@ in {
       assertions = [
         {
           assertion = !cfg.enable || valid;
-          message = "mars.storage requires two distinct verified RAID1 pairs. Run p5-storage/prepare.py.";
+          message = "mars.storage requires two distinct verified RAID1 pairs. Run ./install-script/src/mars.ts storage.";
         }
       ];
     }

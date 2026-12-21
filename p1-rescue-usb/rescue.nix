@@ -1,6 +1,16 @@
-{ modulesPath, lib, pkgs, ... }:
+{ config, modulesPath, lib, pkgs, ... }:
 {
   imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix") ];
+  # GRUB can boot both the ISO and its extracted FAT32 contents.
+  isoImage.volumeID = "MARSRESCUE";
+  fileSystems = lib.mkForce (config.lib.isoFileSystems // { "/iso" = {
+    device = "/dev/disk/by-label/MARSRESCUE";
+    fsType = "auto";
+    options = [ "ro" ];
+    neededForBoot = true;
+    noCheck = true;
+  }; });
+
   networking.hostName = "mars-rescue";
   networking.useDHCP = lib.mkForce true;
   services.openssh = {
@@ -22,6 +32,6 @@
   services.udisks2.enable = lib.mkForce false;
   environment.systemPackages = with pkgs; [
     mdadm lvm2 gptfdisk smartmontools nvme-cli efibootmgr
-    pciutils ethtool lm_sensors zstd ddrescue jq
+    pciutils ethtool lm_sensors zstd ddrescue jq bun e2fsprogs
   ];
 }

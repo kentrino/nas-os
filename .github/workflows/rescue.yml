@@ -21,7 +21,7 @@ jobs:
         run: |
           test -n "$RESCUE_AGE_KEY"
           pkgs="github:NixOS/nixpkgs/$(jq -er '.nodes.nixpkgs.locked.rev' flake.lock)"
-          nix shell "$pkgs#age" "$pkgs#sops" -c bash build.sh
+          nix shell "$pkgs#age" "$pkgs#sops" "$pkgs#bun" -c bun ../install-script/src/mars.ts build
       - uses: actions/upload-artifact@v4
         with:
           name: mars-rescue

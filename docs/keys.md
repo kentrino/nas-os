@@ -9,7 +9,7 @@
 
 ## レスキュー USB
 
-[ビルドスクリプト](../p1-rescue-usb/build.sh) はレスキュー鍵で SOPS の暗号文を復号する。Nix に渡すのはビルド定義と SSH 公開鍵だけ。SSH 公開鍵は Nix ストアと USB から読めるため、ビルド結果を公開キャッシュに送らない。SSH 秘密鍵 `~/.ssh/mars` は Mac に保管する。
+[ビルドスクリプト](../install-script/src/build/index.ts) はレスキュー鍵で SOPS の暗号文を復号する。Nix に渡すのはビルド定義と SSH 公開鍵だけ。SSH 公開鍵は Nix ストアと USB から読めるため、ビルド結果を公開キャッシュに送らない。SSH 秘密鍵 `~/.ssh/mars` は Mac に保管する。
 
 同じ age 鍵から公開鍵を導出して ISO を暗号化する。Actions にアップロードするのは暗号化済み ISO とそのチェックサムだけ。成果物をダウンロードできても、復号にはレスキュー鍵が必要になる。GitHub Actions もこの鍵を扱うため、信頼できるブランチのワークフローだけを実行する。
 
@@ -30,6 +30,6 @@ SOPS の環境変数 `SOPS_AGE_KEY` は秘密鍵の内容を受け取る。ロ�
 
 ## 本番の緊急 SSH 鍵
 
-[Phase 4](../p4-nixos-install/README.ja.md) の導入前に、Mac で `ssh-keygen -t ed25519 -f secrets/mars-recovery` を実行してパスフレーズを設定する。既存ファイルを上書きしない。秘密鍵を Git、Nix ストア、NAS に入れない。インストール時に公開鍵だけを `/var/lib/mars-recovery/authorized_keys` に配置する。
+[Phase 4](../install-script/src/install/README.ja.md) の導入前に、Mac で `ssh-keygen -t ed25519 -f secrets/mars-recovery` を実行してパスフレーズを設定する。既存ファイルを上書きしない。秘密鍵を Git、Nix ストア、NAS に入れない。インストール時に公開鍵だけを `/var/lib/mars-recovery/authorized_keys` に配置する。
 
 SOPS の復号は専用の systemd サービスで実行する。緊急鍵は SOPS から独立した root ログイン用なので、安全に保管し、失効時は NAS の登録も削除する。

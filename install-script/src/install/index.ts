@@ -1,0 +1,71 @@
+import { closeSync, copyFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ensure, flake, keys, run, sshKey, text } from "../lib/io";
+import { verifyBackup } from "../backup/verify";
+
+import { checkConfig, checkRescue, pubKey } from "../check";
+
+const recovery = join(keys, "mars-recovery");
+
+function recoveryKey() {
+  ensure(existsSync(recovery) && existsSync(recovery + ".pub"),
+    "Create a separate passphrase-protected key: ssh-keygen -t ed25519 -f " + recovery);
+  const pub = pubKey(run(["ssh-keygen", "-y", "-f", recovery]));
+  ensure(pub.startsWith("ssh-ed25519 ") && pub === pubKey(text(recovery + ".pub")) &&
+    pub !== pubKey(text(sshKey + ".pub")), "An independent matching recovery key is required");
+  return pub;
+}
+
+function confirmErase(ip: string) {
+  const tty = openSync("/dev/tty", "r+");
+  try {
+    writeSync(tty, `Erase the UGOS NVMe on ${ip}? Type ERASE MARS NVME to proceed: `);
+    const buffer = Buffer.alloc(128);
+    const length = readSync(tty, buffer, 0, buffer.length, null);
+    ensure(buffer.toString("utf8", 0, length) === "ERASE MARS NVME\n", "Installation cancelled");
+  } finally {
+    closeSync(tty);
+  }
+}
+
+function deploy(ip: string, installer: string, pub: string) {
+  const dir = mkdtempSync(join(tmpdir(), "mars-install-"));
+  try {
+    const lib = join(dir, "var/lib");
+    mkdirSync(join(lib, "mars-recovery"), {recursive: true});
+    mkdirSync(join(lib, "sops-nix"));
+    writeFileSync(join(lib, "mars-recovery/authorized_keys"), pub + "\n", { mode: 0o600 });
+    const target = join(lib, "sops-nix/key.txt");
+    copyFileSync(join(keys, "sops.key"), target);
+    chmodSync(target, 0o600);
+    // Revalidate immediately before invoking disko. Never kexec or auto-reboot.
+    checkRescue(ip);
+    run([join(installer, "bin/nixos-anywhere"), "--flake", `path:${flake}#mars`,
+      "--build-on", "remote", "--phases", "disko,install", "--target-host", "root@" + ip,
+      "-i", sshKey, "--extra-files", dir], {interactive: true, env: {...process.env, COPYFILE_DISABLE: "1"}});
+    console.log("Installation finished. Verify the target before manually rebooting.");
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+}
+
+const steps = {
+  checkConfig, verifyBackup: async (live: string, image: string) => { await verifyBackup(live, image); }, recoveryKey, checkRescue, confirmErase, deploy,
+  build: () => run(["nix", "build", "--no-link", "--print-out-paths", "--no-update-lock-file",
+    `path:${flake}#installer`]).trim(),
+};
+
+export async function install(ip: string, live: string, image: string, erase: boolean, actions = steps) {
+  actions.checkConfig();
+  await actions.verifyBackup(live, image);
+  const pub = actions.recoveryKey();
+  const installer = actions.build();
+  actions.checkRescue(ip);
+  if (!erase) {
+    console.log("Checks passed. Dry run only.");
+    return;
+  }
+  actions.confirmErase(ip);
+  actions.deploy(ip, installer, pub);
+}
