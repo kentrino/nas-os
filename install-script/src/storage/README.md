@@ -23,6 +23,7 @@ Edit `mars.storage` in the [host configuration](../../../nixos/hosts/mars/defaul
 | false | `[]` | Default. Data RAID, LVM and mounts disabled |
 | true | `[]` | Members, arrays and LVs read-only, ext4 mounted with `ugos,ro,noload,nodev,nosuid,noexec` |
 | true | `[ "volume2" ]` | After verification only volume2 mounts with `ugos,rw,nodev,nosuid,noexec`. Volume1 stays read-only. |
+| true | `[ "volume1" "volume2" ]` | Both volumes allow writes after verification. Samba limits which paths clients may write. |
 
 Start with read-only mode. Power down, reconnect the four HDDs in their original bays, then boot. Avoid disko. A dedicated service handles the specified devices with generic RAID assembly and LVM autoactivation disabled.
 

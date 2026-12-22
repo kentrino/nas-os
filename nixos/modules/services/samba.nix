@@ -1,13 +1,13 @@
 { config, lib, pkgs, ... }:
 let
-  folders = [ "data" "disks" ];
-  views = map (name: "mars-view-${name}.service") folders;
   secret = config.sops.secrets.smb-kentrino;
-  share = path: {
-    inherit path;
+  share = name: {
+    path = "/${name}";
     "valid users" = "kentrino";
     "guest ok" = "no";
-    "read only" = "yes";
+    "read only" = if builtins.elem name config.mars.storage.writableVolumes then "no" else "yes";
+    "create mask" = "0640";
+    "directory mask" = "0750";
   };
 in
 {
@@ -34,41 +34,22 @@ in
         "disable spoolss" = "yes";
         "usershare max shares" = "0";
       };
-      volume1 = share "/volume1";
-      volume2 = share "/volume2";
+      volume1 = share "volume1";
+      volume2 = share "volume2";
     };
   };
 
-  # UGOS left some directories with mode 000. Expose only the selected
-  # trees through read-only views inside smbd's mount namespace.
-  systemd.services = lib.listToAttrs (map (name:
-    let target = "/run/mars-view-${name}";
-    in lib.nameValuePair "mars-view-${name}" {
-      requires = [ "volume1.mount" ];
-      after = [ "volume1.mount" ];
-      serviceConfig = {
-        RuntimeDirectory = "mars-view-${name}";
-        ExecStart = "${pkgs.bindfs}/bin/bindfs -f -o ro,nodev,nosuid,noexec,default_permissions --force-user=kentrino --perms=0000:u+rD /volume1/${name} ${target}";
-      };
-      postStart = ''
-        for i in {1..50}; do
-          ${pkgs.util-linux}/bin/mountpoint -q ${target} && exit 0
-          sleep 0.1
-        done
-        exit 1
-      '';
-    }) folders) // {
-    samba-smbd = {
-      requires = [ "sops-install-secrets.service" ] ++ views;
-      after = [ "sops-install-secrets.service" ] ++ views;
-      serviceConfig.BindReadOnlyPaths = map (name:
-        "/run/mars-view-${name}:/volume1/${name}") folders;
-      unitConfig.RequiresMountsFor = [ "/volume1" "/volume2" ];
-      preStart = lib.mkAfter ''
-        set -o pipefail
-        # smbpasswd reads the new password twice from stdin.
-        cat ${secret.path} ${secret.path} | ${config.services.samba.package}/bin/smbpasswd -s -a kentrino
-      '';
-    };
+  systemd.services.samba-smbd = {
+    requires = [ "sops-install-secrets.service" ];
+    after = [ "sops-install-secrets.service" ];
+    # Keep UGOS system directories outside the writable SMB paths.
+    serviceConfig.ReadOnlyPaths = [ "/volume1" ];
+    serviceConfig.ReadWritePaths = [ "/volume1/data" "/volume1/disks" ];
+    unitConfig.RequiresMountsFor = [ "/volume1" "/volume2" ];
+    preStart = lib.mkAfter ''
+      set -o pipefail
+      # smbpasswd reads the new password twice from stdin.
+      cat ${secret.path} ${secret.path} | ${config.services.samba.package}/bin/smbpasswd -s -a kentrino
+    '';
   };
 }

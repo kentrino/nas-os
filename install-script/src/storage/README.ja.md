@@ -23,6 +23,7 @@ Phase 4 のバックアップ検査を再実行し、Phase 0 の LVM と ext4 �
 | false | `[]` | 初期状態。データ用 RAID、LVM とマウントを無効化 |
 | true | `[]` | 既存メンバーを読み取り専用にし、RAID と LV も読み取り専用で開始。ext4 は `ugos,ro,noload,nodev,nosuid,noexec` |
 | true | `[ "volume2" ]` | 照合後に volume2 のみ `ugos,rw,nodev,nosuid,noexec` でマウント。volume1 は読み取り専用。 |
+| true | `[ "volume1" "volume2" ]` | 照合後に両方を読み書き可能にする。SMB の書き込み先は共有設定で制限する。 |
 
 最初は読み取り専用を選ぶ。電源を切って HDD を元のベイに戻し、起動する。disko は使わない。自動検出による組み立てと LVM 自動有効化は抑止し、専用サービスで対象を限定する。
 

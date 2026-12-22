@@ -10,7 +10,7 @@
 
   mars.storage = {
     enable = true;
-    writableVolumes = [ "volume2" ];
+    writableVolumes = [ "volume1" "volume2" ];
     volumes = lib.mkIf (config.mars.storage.enable && builtins.pathExists ./storage.local.json)
       (builtins.fromJSON (builtins.readFile ./storage.local.json));
   };
