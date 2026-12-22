@@ -1,0 +1,31 @@
+--- a/lib/e2p/feature.c
++++ b/lib/e2p/feature.c
+@@ -115,6 +115,8 @@
+ 			"large_dir"},
+ 	{       E2P_FEATURE_INCOMPAT, EXT4_FEATURE_INCOMPAT_INLINE_DATA,
+ 			"inline_data"},
++	{       E2P_FEATURE_INCOMPAT, EXT4_FEATURE_INCOMPAT_UGOS,
++			"ugos"},
+ 	{       E2P_FEATURE_INCOMPAT, EXT4_FEATURE_INCOMPAT_ENCRYPT,
+ 			"encrypt"},
+ 	{       E2P_FEATURE_INCOMPAT, EXT4_FEATURE_INCOMPAT_CASEFOLD,
+--- a/lib/ext2fs/ext2_fs.h
++++ b/lib/ext2fs/ext2_fs.h
+@@ -873,6 +873,7 @@
+ #define EXT4_FEATURE_INCOMPAT_LARGEDIR		0x4000 /* >2GB or 3-lvl htree */
+ #define EXT4_FEATURE_INCOMPAT_INLINE_DATA	0x8000 /* data in inode */
+ #define EXT4_FEATURE_INCOMPAT_ENCRYPT		0x10000
++#define EXT4_FEATURE_INCOMPAT_UGOS		0x20000000
+ #define EXT4_FEATURE_INCOMPAT_CASEFOLD		0x20000
+ 
+ #define EXT4_FEATURE_COMPAT_FUNCS(name, ver, flagname) \
+--- a/lib/ext2fs/ext2fs.h
++++ b/lib/ext2fs/ext2fs.h
+@@ -730,6 +730,7 @@
+ 					 EXT4_FEATURE_INCOMPAT_64BIT|\
+ 					 EXT4_FEATURE_INCOMPAT_INLINE_DATA|\
+ 					 EXT4_FEATURE_INCOMPAT_ENCRYPT|\
++					 EXT4_FEATURE_INCOMPAT_UGOS|\
+ 					 EXT4_FEATURE_INCOMPAT_CASEFOLD|\
+ 					 EXT4_FEATURE_INCOMPAT_CSUM_SEED|\
+ 					 EXT4_FEATURE_INCOMPAT_LARGEDIR)

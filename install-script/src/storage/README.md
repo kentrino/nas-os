@@ -18,11 +18,11 @@ This repeats Phase 4 backup verification, then matches Phase 0 LVM and ext4 reco
 
 Edit `mars.storage` in the [host configuration](../../../nixos/hosts/mars/default.nix) and follow the [production flake instructions](../../../nixos/README.md) to prepare the next boot.
 
-| enable | readOnly | Result |
+| enable | writableVolumes | Result |
 | --- | --- | --- |
-| false | true | Default. Data RAID, LVM and mounts disabled |
-| true | true | Members, arrays and LVs read-only, ext4 mounted with `ro,noload` |
-| true | false | Enable writes after verifying both stacks and mount ext4 with `rw` |
+| false | `[]` | Default. Data RAID, LVM and mounts disabled |
+| true | `[]` | Members, arrays and LVs read-only, ext4 mounted with `ugos,ro,noload,nodev,nosuid,noexec` |
+| true | `[ "volume2" ]` | After verification only volume2 mounts with `ugos,rw,nodev,nosuid,noexec`. Volume1 stays read-only. |
 
 Start with read-only mode. Power down, reconnect the four HDDs in their original bays, then boot. Avoid disko. A dedicated service handles the specified devices with generic RAID assembly and LVM autoactivation disabled.
 
@@ -39,6 +39,8 @@ findmnt --mountpoint /volume2
 
 Check both mirrors show `[UU]`, all member partitions, arrays and LVs are read-only, and both mountpoints contain the expected data. With `noload`, ext4 skips journal replay, so an unclean shutdown can leave inconsistent data. Investigate failures before permitting writes. Partial activation may leave devices active. Avoid forcing restarts, creating arrays or forcing assembly.
 
-Only after verification, set `readOnly = false;` for the next boot. Repeat the checks and start sharing services only after both mountpoints are present.
+## UGOS ext4
 
-On the Mac, `../mars.ts test --nix` evaluates staged configurations and simulates activation with fixture IDs without applying changes.
+[The Nix derivations](../../../nixos/modules/storage/ugos.nix) build an ext4 module for the configured kernel and a separate e2fsprogs package for administration. Only mounts with the `ugos` option ignore bit `0x20000000` in the ext4 compatibility check. The bit remains on disk. After kernel upgrades, verify that the new module is in the initrd before rebooting.
+
+Vendor ACL behavior and write compatibility are unverified. Only volumes listed in `writableVolumes` allow writes. The list defaults to empty. SMB shares have their own read-only policy.

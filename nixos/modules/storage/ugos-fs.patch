@@ -1,0 +1,57 @@
+--- a/fs/ext4/ext4.h
++++ b/fs/ext4/ext4.h
+@@ -1275,6 +1275,7 @@
+ #define EXT4_MOUNT2_MB_OPTIMIZE_SCAN	0x00000080 /* Optimize group
+ 						    * scanning in mballoc
+ 						    */
++#define EXT4_MOUNT2_UGOS		0x00000200
+ #define EXT4_MOUNT2_ABORT		0x00000100 /* Abort filesystem */
+ 
+ #define clear_opt(sb, opt)		EXT4_SB(sb)->s_mount_opt &= \
+--- a/fs/ext4/super.c
++++ b/fs/ext4/super.c
+@@ -1661,6 +1661,7 @@
+ 	Opt_resgid, Opt_resuid, Opt_sb,
+ 	Opt_nouid32, Opt_debug, Opt_removed,
+ 	Opt_user_xattr, Opt_acl,
++	Opt_ugos,
+ 	Opt_auto_da_alloc, Opt_noauto_da_alloc, Opt_noload,
+ 	Opt_commit, Opt_min_batch_time, Opt_max_batch_time, Opt_journal_dev,
+ 	Opt_journal_path, Opt_journal_checksum, Opt_journal_async_commit,
+@@ -1744,6 +1745,7 @@
+ 	fsparam_flag	("user_xattr",		Opt_user_xattr),
+ 	fsparam_flag	("acl",			Opt_acl),
+ 	fsparam_flag	("norecovery",		Opt_noload),
++	fsparam_flag	("ugos",		Opt_ugos),
+ 	fsparam_flag	("noload",		Opt_noload),
+ 	fsparam_flag	("bh",			Opt_removed),
+ 	fsparam_flag	("nobh",		Opt_removed),
+@@ -1874,6 +1876,7 @@
+ 	{Opt_journal_async_commit, (EXT4_MOUNT_JOURNAL_ASYNC_COMMIT |
+ 				    EXT4_MOUNT_JOURNAL_CHECKSUM),
+ 	 MOPT_EXT4_ONLY | MOPT_SET | MOPT_EXPLICIT},
++	{Opt_ugos, EXT4_MOUNT2_UGOS, MOPT_SET | MOPT_2 | MOPT_EXT4_ONLY},
+ 	{Opt_noload, EXT4_MOUNT_NOLOAD, MOPT_NO_EXT2 | MOPT_SET},
+ 	{Opt_data_err, EXT4_MOUNT_DATA_ERR_ABORT, MOPT_NO_EXT2},
+ 	{Opt_barrier, EXT4_MOUNT_BARRIER, MOPT_SET},
+@@ -3597,12 +3600,17 @@
+  */
+ int ext4_feature_set_ok(struct super_block *sb, int readonly)
+ {
+-	if (ext4_has_unknown_ext4_incompat_features(sb)) {
++	/* Explicit opt-in only. Preserve the on-disk UGOS bit. */
++	u32 unsupported = le32_to_cpu(EXT4_SB(sb)->s_es->s_feature_incompat) &
++			  ~EXT4_FEATURE_INCOMPAT_SUPP;
++
++	if (test_opt2(sb, UGOS))
++		unsupported &= ~0x20000000U;
++	if (unsupported) {
+ 		ext4_msg(sb, KERN_ERR,
+ 			"Couldn't mount because of "
+ 			"unsupported optional features (%x)",
+-			(le32_to_cpu(EXT4_SB(sb)->s_es->s_feature_incompat) &
+-			~EXT4_FEATURE_INCOMPAT_SUPP));
++			unsupported);
+ 		return 0;
+ 	}
+ 

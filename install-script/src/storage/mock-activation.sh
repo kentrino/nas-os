@@ -15,7 +15,8 @@ blockdev() {
 mdadm() {
   case $1 in
     --assemble) [[ $3 == --readonly ]]; echo assemble >> "$LOG" ;;
-    --readwrite) touch "$LOG.$name"; echo promote >> "$LOG" ;;
+    --readwrite) touch "$LOG.$name"; echo "promote $name" >> "$LOG" ;;
+    --detail) echo "MD_UUID=11111111:22222222:33333333:4444444${name#volume}" ;;
     --examine)
       local n=${name#volume}
       cat <<REPORT

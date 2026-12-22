@@ -32,12 +32,15 @@ test.runIf(process.env.MARS_TEST_NIX === "1")(
       const config = join(host, "default.nix");
       const local = join(host, "storage.local.json");
       const source = text(config);
-      function stage(enabled: boolean, readOnly: boolean) {
+      function stage(enabled: boolean, writable: string[]) {
         writeFileSync(
           config,
           source
             .replace(/(mars\.storage = \{\s+enable = )(true|false);/, "$1" + enabled + ";")
-            .replace(/readOnly = (true|false);/, "readOnly = " + readOnly + ";"),
+            .replace(
+              /writableVolumes = .*;/,
+              "writableVolumes = [ " + writable.map((v) => JSON.stringify(v)).join(" ") + " ];",
+            ),
         );
       }
       function evaluate(expectFailure = false) {
@@ -59,21 +62,36 @@ test.runIf(process.env.MARS_TEST_NIX === "1")(
         expect(cfg).toMatchObject({ swraid: false, initrdLvm: false, disks: ["os"] });
         return cfg;
       }
-      stage(false, true);
+      stage(false, []);
       expect(evaluate()).toMatchObject({ lvm: false, mounts: [], service: "" });
-      stage(true, true);
+      stage(true, []);
       evaluate(true);
       const { disks, report } = fixture();
       const volumes = generate(disks, disks, inventory(report));
       writeFileSync(local, JSON.stringify(volumes));
       const ro = evaluate();
-      expect(ro).toMatchObject({ lvm: true, mounts: ["nofail,ro,noload", "nofail,ro,noload"] });
-      expect(ro.service.endsWith(" ro")).toBe(true);
+      expect(ro).toMatchObject({
+        lvm: true,
+        mounts: [
+          "nofail,ugos,ro,noload,nodev,nosuid,noexec",
+          "nofail,ugos,ro,noload,nodev,nosuid,noexec",
+        ],
+      });
+      expect(ro.service.endsWith(" ro ro")).toBe(true);
       expect(ro.lvmConf).toContain("read_only_volume_list");
-      stage(true, false);
+      stage(true, ["volume2"]);
+      const mixed = evaluate();
+      expect(mixed.service.endsWith(" ro rw")).toBe(true);
+      expect(mixed.mounts).toEqual([ro.mounts[0], "nofail,ugos,rw,nodev,nosuid,noexec"]);
+      expect(mixed.lvmConf).toContain("ug_test_pool1/volume1");
+      expect(mixed.lvmConf).not.toContain("ug_test_pool2/volume2");
+      stage(true, ["volume1", "volume2"]);
       const rw = evaluate();
-      expect(rw).toMatchObject({ lvm: true, mounts: ["nofail,rw", "nofail,rw"] });
-      expect(rw.service.endsWith(" rw")).toBe(true);
+      expect(rw).toMatchObject({
+        lvm: true,
+        mounts: ["nofail,ugos,rw,nodev,nosuid,noexec", "nofail,ugos,rw,nodev,nosuid,noexec"],
+      });
+      expect(rw.service.endsWith(" rw rw")).toBe(true);
       expect(rw.lvmConf).not.toContain("read_only_volume_list");
 
       const mock = join(dir, "activate.sh");
@@ -81,17 +99,19 @@ test.runIf(process.env.MARS_TEST_NIX === "1")(
         mock,
         text(join(copy, "modules/storage/activate.sh")).replace("-b $dev", "-n $dev"),
       );
-      for (const [mode, mismatch] of [
-        ["ro", false],
-        ["rw", true],
-        ["rw", false],
+      for (const [mode, second, mismatch] of [
+        ["ro", "ro", false],
+        ["ro", "rw", false],
+        ["ro", "rw", true],
+        ["rw", "rw", true],
+        ["rw", "rw", false],
       ] as const) {
-        const log = join(dir, mode + "-" + mismatch + ".log");
+        const log = join(dir, mode + second + "-" + mismatch + ".log");
         const env = { ...process.env, LOG: log, ACTIVATION: mock, MISMATCH: mismatch ? "1" : "" };
         const activate = () =>
           execFileSync(
             "bash",
-            [join(import.meta.dirname, "../storage/mock-activation.sh"), local, mode],
+            [join(import.meta.dirname, "../storage/mock-activation.sh"), local, mode, second],
             {
               env,
               stdio: "pipe",
@@ -102,8 +122,9 @@ test.runIf(process.env.MARS_TEST_NIX === "1")(
         const commands = text(log).split("\n");
         const count = (action: string) => commands.filter((x) => x === action).length;
         expect(count("assemble")).toBe(2);
-        expect(count("lock")).toBe(mode === "ro" ? 4 : 0);
-        expect(count("promote")).toBe(mode === "rw" && !mismatch ? 2 : 0);
+        expect(count("lock")).toBe([mode, second].filter((m) => m === "ro").length * 2);
+        expect(count("promote volume1")).toBe(mode === "rw" && !mismatch ? 1 : 0);
+        expect(count("promote volume2")).toBe(second === "rw" && !mismatch ? 1 : 0);
       }
       volumes.volume2.array = volumes.volume1.array;
       writeFileSync(local, JSON.stringify(volumes));

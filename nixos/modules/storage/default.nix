@@ -1,8 +1,11 @@
 { config, lib, pkgs, ... }:
 let
+  ugos = import ./ugos.nix { inherit pkgs; inherit (config.boot.kernelPackages) kernel; };
   cfg = config.mars.storage;
   names = [ "volume1" "volume2" ];
-  mode = if cfg.readOnly then "ro" else "rw";
+  readOnly = name: !(builtins.elem name cfg.writableVolumes);
+  protected = builtins.filter readOnly names;
+  modes = lib.concatMapStringsSep " " (name: if readOnly name then "ro" else "rw") names;
   volumes = cfg.volumes;
   values = builtins.attrValues volumes;
   members = lib.concatMap (v: builtins.attrValues v.members) values;
@@ -33,10 +36,10 @@ let
 in {
   options.mars.storage = {
     enable = lib.mkEnableOption "the existing mars RAID1 data volumes";
-    readOnly = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Assemble and mount data volumes read-only without ext4 journal replay.";
+    writableVolumes = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum names);
+      default = [];
+      description = "Only promote the listed volumes after both mirrors pass verification.";
     };
     volumes = lib.mkOption {
       type = lib.types.attrsOf volume;
@@ -63,32 +66,31 @@ in {
     }
     (lib.mkIf (cfg.enable && valid) {
       boot.kernelModules = [ "raid1" "dm_mod" ];
-      environment.systemPackages = [ pkgs.mdadm pkgs.lvm2 ];
+      boot.extraModulePackages = [ ugos.ext4 ];
+      environment.systemPackages = [ pkgs.mdadm pkgs.lvm2 (lib.hiPrio ugos.tools.bin) ];
       environment.etc."lvm/lvm.conf".text = lib.mkForce ''
         activation {
           auto_activation_volume_list = []
-          ${lib.optionalString cfg.readOnly ''
-            read_only_volume_list = ${builtins.toJSON (map (v: lib.replaceStrings ["-"] ["/"] v.mapper) values)}
+          ${lib.optionalString (protected != []) ''
+            read_only_volume_list = ${builtins.toJSON (map (name: lib.replaceStrings ["-"] ["/"] volumes.${name}.mapper) protected)}
           ''}
         }
       '';
       systemd.services.mars-storage = {
-        description = "Verify and assemble the two existing mars mirrors (${mode})";
+        description = "Verify and assemble the two existing mars mirrors (${modes})";
         after = [ "systemd-udev-trigger.service" "systemd-modules-load.service" ];
-        path = [ pkgs.coreutils pkgs.gawk pkgs.jq pkgs.mdadm pkgs.lvm2 pkgs.util-linux pkgs.systemd pkgs.python3 ];
+        path = [ pkgs.coreutils pkgs.gawk pkgs.jq pkgs.mdadm pkgs.lvm2 pkgs.util-linux pkgs.systemd ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
-          RuntimeDirectory = "mars-storage";
-          RuntimeDirectoryMode = "0700";
-          ExecStart = "${pkgs.bash}/bin/bash ${./activate.sh} ${manifest} ${mode} ${./readonly-header.py}";
+          ExecStart = "${pkgs.bash}/bin/bash ${./activate.sh} ${manifest} ${modes}";
         };
       };
       systemd.mounts = map (name: {
-        what = if cfg.readOnly then "/dev/mapper/mars-ro-${name}" else "/dev/mapper/${volumes.${name}.mapper}";
+        what = "/dev/mapper/${volumes.${name}.mapper}";
         where = "/${name}";
         type = "ext4";
-        options = "nofail,${if cfg.readOnly then "ro,noload,nodev,nosuid,noexec" else "rw"}";
+        options = "nofail,ugos,${if readOnly name then "ro,noload,nodev,nosuid,noexec" else "rw,nodev,nosuid,noexec"}";
         wantedBy = [ "multi-user.target" ];
         requires = [ "mars-storage.service" ];
         after = [ "mars-storage.service" ];
