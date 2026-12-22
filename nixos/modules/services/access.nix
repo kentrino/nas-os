@@ -12,13 +12,14 @@
     isNormalUser = true;
     uid = 1000;
     extraGroups = [ "wheel" ];
+    hashedPasswordFile = config.sops.secrets.kentrino-password.path;
   };
-  security.sudo.extraRules = [
-    {
-      users = [ "kentrino" ];
-      commands = [ { command = "ALL"; options = [ "NOPASSWD" ]; } ];
-    }
-  ];
+  security.sudo.wheelNeedsPassword = true;
+  sops.secrets.kentrino-password = {
+    sopsFile = ../../hosts/mars/kentrino-password.sops.json;
+    format = "binary";
+    neededForUsers = true;
+  };
   sops.secrets.mars-kentrino = {
     sopsFile = config.sops.secrets.mars-admin.sopsFile;
     format = "binary";
