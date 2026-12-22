@@ -40,9 +40,13 @@ in
   systemd.services.samba-smbd = {
     requires = [ "sops-install-secrets.service" ];
     after = [ "sops-install-secrets.service" ];
-    # Keep UGOS system directories outside the writable SMB paths.
-    serviceConfig.ReadOnlyPaths = [ "/volume1" ];
-    serviceConfig.ReadWritePaths = [ "/volume1/data" "/volume1/disks" ];
+    # macOS treats a read-only share root as a read-only volume.
+    # Protect the legacy trees individually, including files owned by kentrino.
+    serviceConfig.ReadOnlyPaths = map (name: "-/volume1/${name}") [
+      "app" "docker" "lost+found" "@appstore" "@docker" "@exif"
+      "@FileManager" "@home" "@search" "@thumbnail" "@tmp" "@uninstall"
+      "@upload" "@video"
+    ];
     unitConfig.RequiresMountsFor = [ "/volume1" "/volume2" ];
     preStart = lib.mkAfter ''
       set -o pipefail
