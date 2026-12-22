@@ -36,6 +36,14 @@ image=../../../backup/nvme-YYYYMMDDTHHMMSSZ
 ../mars.ts backup verify "$live" "$image"
 ```
 
+Mac に P3 を複製しない場合は、レスキュー起動中に以下を実行する。P0 は Mac で検査し、RAID 照合とイメージ検証は NAS 上で行う。下のインストール手順では `image` に同じ取得名を指定し、`install` に `--usb` を追加する。USB が唯一の復元用コピーになる。
+
+```sh
+ip=192.168.0.191
+image=nvme-YYYYMMDDTHHMMSSZ
+../mars.ts backup verify "$live" "$image" --usb-ip "$ip"
+```
+
 両バックアップのハッシュ、全収集項目の成功、NVMe の識別・展開サイズ・元ディスクの SHA-256 を確認する。RAID1 は 2 組のアレイ UUID、4 台のメンバー UUID、ペア、パーティション容量、役割 0/1 を照合する。イベント数は別途確認する。旧形式のバックアップは取り直す。
 
 初回だけ、パスフレーズを設定して通常の鍵と異なる緊急鍵を作り、別媒体にも安全に保管する。既存の鍵は上書きしない。

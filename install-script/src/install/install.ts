@@ -1,3 +1,4 @@
+import { verifyUsb } from "@/backup/commands/verify/usb";
 import { getContext } from "hacksh";
 import {
   closeSync,
@@ -102,7 +103,8 @@ async function deploy(ip: string, installer: string, pub: string) {
 
 const steps = {
   checkConfig,
-  verifyBackup: async (live: string, image: string) => {
+  verifyBackup: async (ip: string, live: string, image: string | { usb: string }) => {
+    if (typeof image !== "string") return verifyUsb(ip, live, image.usb);
     await verifyBackup(live, image);
   },
   recoveryKey,
@@ -124,12 +126,12 @@ const steps = {
 export async function install(
   ip: string,
   live: string,
-  image: string,
+  image: string | { usb: string },
   erase: boolean,
   actions = steps,
 ) {
   await actions.checkConfig();
-  await actions.verifyBackup(live, image);
+  await actions.verifyBackup(ip, live, image);
   const pub = await actions.recoveryKey();
   const installer = await actions.build();
   await actions.checkRescue(ip);

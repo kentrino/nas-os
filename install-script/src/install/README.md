@@ -36,6 +36,14 @@ image=../../../backup/nvme-YYYYMMDDTHHMMSSZ
 ../mars.ts backup verify "$live" "$image"
 ```
 
+To keep P3 on USB only, run this while booted into rescue. The Mac checks P0 and the NAS verifies the RAID inventory and disk image. For the install command below, set `image` to the same capture name and append `--usb`. The USB is your only recovery copy.
+
+```sh
+ip=192.168.0.191
+image=nvme-YYYYMMDDTHHMMSSZ
+../mars.ts backup verify "$live" "$image" --usb-ip "$ip"
+```
+
 The checks cover both manifests, collector results, NVMe identity, decompressed size and source SHA-256. They compare two RAID1 array UUIDs, four member UUIDs, pairings, partition sizes and roles 0/1. Check event counters separately. Repeat captures made with older scripts.
 
 Once, generate a distinct emergency SSH key with a passphrase and back it up securely on separate media. Never overwrite an existing key.
