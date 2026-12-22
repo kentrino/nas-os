@@ -1,3 +1,4 @@
+import type { Exec } from "hacksh";
 import {
   closeSync,
   copyFileSync,
@@ -13,7 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensure, flake, keys, run, sshKey, text } from "@/lib/io";
+import { ensure, flake, keys, sshKey, text } from "@/lib/io";
 import { verifyBackup } from "@/backup/commands/verify/verify";
 
 import { checkConfig, pubKey } from "@/check/commands/config/config";
@@ -21,12 +22,15 @@ import { checkRescue } from "@/check/commands/rescue/rescue";
 
 const recovery = join(keys, "mars-recovery");
 
-function recoveryKey() {
+async function recoveryKey(exec: Exec) {
   ensure(
     existsSync(recovery) && existsSync(recovery + ".pub"),
     "Create a separate passphrase-protected key: ssh-keygen -t ed25519 -f " + recovery,
   );
-  const pub = pubKey(run(["ssh-keygen", "-y", "-f", recovery]));
+  const pub = pubKey(
+    (await exec("ssh-keygen", ["-y", "-f", recovery], { stdin: "inherit", stderr: "inherit" }))
+      .stdout,
+  );
   ensure(
     pub.startsWith("ssh-ed25519 ") &&
       pub === pubKey(text(recovery + ".pub")) &&
@@ -48,7 +52,7 @@ function confirmErase(ip: string) {
   }
 }
 
-function deploy(ip: string, installer: string, pub: string) {
+async function deploy(exec: Exec, ip: string, installer: string, pub: string) {
   const dir = mkdtempSync(join(tmpdir(), "mars-install-"));
   try {
     const lib = join(dir, "var/lib");
@@ -59,10 +63,10 @@ function deploy(ip: string, installer: string, pub: string) {
     copyFileSync(join(keys, "sops.key"), target);
     chmodSync(target, 0o600);
     // Revalidate immediately before invoking disko. Never kexec or auto-reboot.
-    checkRescue(ip);
-    run(
+    await checkRescue(exec, ip);
+    await exec(
+      join(installer, "bin/nixos-anywhere"),
       [
-        join(installer, "bin/nixos-anywhere"),
         "--flake",
         `path:${flake}#mars`,
         "--build-on",
@@ -76,7 +80,13 @@ function deploy(ip: string, installer: string, pub: string) {
         "--extra-files",
         dir,
       ],
-      { interactive: true, env: { ...process.env, COPYFILE_DISABLE: "1" } },
+      {
+        interactive: true,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+        env: { COPYFILE_DISABLE: "1" },
+      },
     );
     console.log("Installation finished. Verify the target before manually rebooting.");
   } finally {
@@ -86,40 +96,42 @@ function deploy(ip: string, installer: string, pub: string) {
 
 const steps = {
   checkConfig,
-  verifyBackup: async (live: string, image: string) => {
-    await verifyBackup(live, image);
+  verifyBackup: async (exec: Exec, live: string, image: string) => {
+    await verifyBackup(exec, live, image);
   },
   recoveryKey,
   checkRescue,
   confirmErase,
   deploy,
-  build: () =>
-    run([
-      "nix",
-      "build",
-      "--no-link",
-      "--print-out-paths",
-      "--no-update-lock-file",
-      `path:${flake}#installer`,
-    ]).trim(),
+  build: async (exec: Exec) =>
+    (
+      await exec("nix", [
+        "build",
+        "--no-link",
+        "--print-out-paths",
+        "--no-update-lock-file",
+        `path:${flake}#installer`,
+      ])
+    ).stdout.trim(),
 };
 
 export async function install(
+  exec: Exec,
   ip: string,
   live: string,
   image: string,
   erase: boolean,
   actions = steps,
 ) {
-  actions.checkConfig();
-  await actions.verifyBackup(live, image);
-  const pub = actions.recoveryKey();
-  const installer = actions.build();
-  actions.checkRescue(ip);
+  await actions.checkConfig(exec);
+  await actions.verifyBackup(exec, live, image);
+  const pub = await actions.recoveryKey(exec);
+  const installer = await actions.build(exec);
+  await actions.checkRescue(exec, ip);
   if (!erase) {
     console.log("Checks passed. Dry run only.");
     return;
   }
   actions.confirmErase(ip);
-  actions.deploy(ip, installer, pub);
+  await actions.deploy(exec, ip, installer, pub);
 }

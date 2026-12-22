@@ -1,6 +1,6 @@
 import { lstatSync, mkdtempSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
-import { ensure, run } from "../io";
+import { ensure, transfer } from "../io";
 import { query } from "./preflight";
 
 function partition(resolved: string) {
@@ -42,16 +42,16 @@ export async function withBackup(
   const base = mkdtempSync("/tmp/mars-");
   let mounted = false;
   try {
-    run(["mount", "-t", "ext4", "-o", mode + ",nosuid,nodev,noexec", backup, base]);
+    query("mount", "-t", "ext4", "-o", mode + ",nosuid,nodev,noexec", backup, base);
     mounted = true;
     ensure(
       query("findmnt", "-nro", "SOURCE", "--mountpoint", base) === backup,
       "Wrong mounted partition",
     );
     await action(base);
-    if (mode === "rw") run(["sync", "-f", base]);
+    if (mode === "rw") query("sync", "-f", base);
   } finally {
-    if (mounted) run(["umount", base]);
+    if (mounted) query("umount", base);
     rmdirSync(base);
   }
 }
@@ -64,5 +64,5 @@ export function copyFile(base: string, name: string, file: string) {
   }
   const path = join(dir, file);
   ensure(lstatSync(path).isFile(), "Unsafe backup file");
-  run(["cat", path], { interactive: true });
+  transfer(["cat", path], undefined);
 }

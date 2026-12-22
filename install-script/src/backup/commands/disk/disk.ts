@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { checkManifest, ensure, manifest, run, text } from "@/lib/io";
+import { checkManifest, ensure, manifest, transfer, text } from "@/lib/io";
 
 export const diskFiles = ["disks.json", "raid.txt", "disk.img.zst", "source.sha256"];
 
@@ -39,7 +39,7 @@ export async function verifyImage(file: string, size: number, expected?: string)
 }
 
 export type DiskTask = "dump-disks" | "dump-raid" | "dump-os" | "hash-os";
-type Collect = (task: DiskTask, path: string, ...args: number[]) => void;
+type Collect = (task: DiskTask, path: string, ...args: number[]) => void | Promise<void>;
 
 // Only advance the checkpoint after a full, independently readable zstd frame.
 export async function capture(
@@ -77,23 +77,23 @@ export async function capture(
       space.bavail * space.bsize >= size - offset + 5 * 2 ** 30,
       "Need remaining raw bytes plus 5 GiB free",
     );
-    collect("dump-disks", path("disks.json"));
-    collect("dump-raid", path("raid.txt"));
+    await collect("dump-disks", path("disks.json"));
+    await collect("dump-raid", path("raid.txt"));
     const frame = path("frame.tmp");
     while (offset < size) {
       const length = Math.min(chunk, size - offset);
       console.log(`Reading ${offset} / ${size}`);
-      collect("dump-os", frame, offset, length);
+      await collect("dump-os", frame, offset, length);
       await verifyImage(frame, length);
       // The native append path avoids buffering a whole frame in JS.
-      run(["cat", frame], { output: partial, append: true });
+      transfer(["cat", frame], partial, { append: true });
       offset += length;
       writeFileSync(path("checkpoint.tmp"), `${device} ${offset} ${lstatSync(partial).size}\n`);
       renameSync(path("checkpoint.tmp"), checkpoint);
       unlinkSync(frame);
     }
     console.log("Re-reading the source NVMe for Level 2 verification...");
-    collect("hash-os", path("source.sha256"));
+    await collect("hash-os", path("source.sha256"));
     await verifyImage(partial, size, text(path("source.sha256")).trim());
     renameSync(partial, path("disk.img.zst"));
     writeFileSync(path("SHA256SUMS"), await manifest(dir, diskFiles));

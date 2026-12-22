@@ -1,5 +1,6 @@
+import type { Exec } from "hacksh";
 import { inspectStep } from "./log";
-import { ensure, run } from "@/lib/io";
+import { ensure } from "@/lib/io";
 
 type Entry = {
   IORegistryEntryChildren?: Entry[];
@@ -42,17 +43,17 @@ export function usbIdentity(id: string, roots: Entry[], expected?: string) {
   return { deviceId, connection: matches[0].IORegistryEntryID };
 }
 
-export function identity(id: string, expected?: string) {
-  const xml = inspectStep("USB 機器情報の取得 (ioreg)", () =>
-    run(["/usr/sbin/ioreg", "-arl", "-c", "IOUSBHostDevice"]),
+export async function identity(exec: Exec, id: string, expected?: string) {
+  const { stdout: xml } = await inspectStep("USB 機器情報の取得 (ioreg)", () =>
+    exec("/usr/sbin/ioreg", ["-arl", "-c", "IOUSBHostDevice"], { display: false }),
   );
   // USB trees can contain megabytes of binary data. plutil cannot encode
   // data as JSON, and identity only uses strings and registry entry IDs.
-  const input = inspectStep(`バイナリの除外 (${Buffer.byteLength(xml)} bytes)`, () =>
+  const input = await inspectStep(`バイナリの除外 (${Buffer.byteLength(xml)} bytes)`, () =>
     xml.replace(/<data\s*\/>|<data>[\s\S]*?<\/data>/g, "<string></string>"),
   );
-  const json = inspectStep("JSON 変換 (plutil)", () =>
-    run(["/usr/bin/plutil", "-convert", "json", "-o", "-", "-"], { input }),
+  const { stdout: json } = await inspectStep("JSON 変換 (plutil)", () =>
+    exec("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], { input, display: false }),
   );
   return inspectStep("USB デバイス ID の照合", () => usbIdentity(id, JSON.parse(json), expected));
 }

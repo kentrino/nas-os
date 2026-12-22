@@ -1,3 +1,4 @@
+import type { Exec } from "hacksh";
 import { sshSession } from "./ssh";
 import { join } from "node:path";
 import { buildSync } from "esbuild";
@@ -18,10 +19,10 @@ export function bundleWorker() {
 }
 
 // Reuse the bundle, but preflight each new SSH session.
-export function remote(ip: string) {
+export function remote(exec: Exec, ip: string) {
   const input = bundleWorker();
   const device = osDevice();
-  const session = sshSession("root@" + ip, [
+  const session = sshSession(exec, "root@" + ip, [
     "-i",
     sshKey,
     "-o",
@@ -42,8 +43,7 @@ export function remote(ip: string) {
     return session.execute(false, ["node", "--input-type=module", "-", payload], {
       input,
       output,
-      interactive: !output,
     });
   }
-  return Object.assign(execute, { [Symbol.dispose]: session[Symbol.dispose] });
+  return Object.assign(execute, { [Symbol.asyncDispose]: session[Symbol.asyncDispose] });
 }

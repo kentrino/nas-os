@@ -1,6 +1,6 @@
 import type { DiskTask } from "@/backup/commands/disk/disk";
 import raid from "@/backup/commands/disk/scripts/dump-raid.sh";
-import { ensure, run } from "../io";
+import { ensure, transfer } from "../io";
 import { preflight } from "./preflight";
 
 export function collect(
@@ -11,10 +11,9 @@ export function collect(
   output?: string,
 ) {
   const resolved = preflight(device, size);
-  const options = { output, interactive: !output };
   switch (task) {
     case "dump-disks":
-      return run(
+      return transfer(
         [
           "bash",
           "-euo",
@@ -26,10 +25,10 @@ jq --arg id "$1" --arg path "$2" '. + {osDevice: $id, osPath: $path}'`,
           device,
           resolved,
         ],
-        options,
+        output,
       );
     case "dump-raid":
-      return run(["bash", "-euo", "pipefail", "-c", raid], options);
+      return transfer(["bash", "-euo", "pipefail", "-c", raid], output);
     case "dump-os": {
       const [offset, length] = args;
       ensure(
@@ -40,7 +39,7 @@ jq --arg id "$1" --arg path "$2" '. + {osDevice: $id, osPath: $path}'`,
           offset + length <= size,
         "Invalid disk range",
       );
-      return run(
+      return transfer(
         [
           "bash",
           "-euo",
@@ -52,13 +51,13 @@ jq --arg id "$1" --arg path "$2" '. + {osDevice: $id, osPath: $path}'`,
           String(offset),
           String(length),
         ],
-        options,
+        output,
       );
     }
     case "hash-os":
-      return run(
+      return transfer(
         ["bash", "-euo", "pipefail", "-c", `sha256sum < "$1" | cut -d' ' -f1`, "--", device],
-        options,
+        output,
       );
     default:
       throw new Error("Unknown disk task");

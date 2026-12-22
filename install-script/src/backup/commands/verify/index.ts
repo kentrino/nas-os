@@ -4,8 +4,8 @@ import { verifyBackup } from "./verify";
 
 const schema = pair;
 
-async function run({ args }: CommandContext<typeof schema>) {
-  await verifyBackup(...args.positionals);
+async function run({ args, exec }: CommandContext<typeof schema>) {
+  await verifyBackup(exec, ...args.positionals);
 }
 
 export const verifyCommand = defineCommand({

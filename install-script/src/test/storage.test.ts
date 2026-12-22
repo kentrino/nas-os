@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { expect, test } from "vite-plus/test";
 import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { flake, run, text } from "@/lib/io";
+import { flake, text } from "@/lib/io";
 import { inventory } from "@/backup/commands/verify/verify";
 import { generate } from "@/storage/prepare";
 import { fixture, temporary } from "./fixtures";
@@ -89,9 +89,13 @@ test.runIf(process.env.MARS_TEST_NIX === "1")(
         const log = join(dir, mode + "-" + mismatch + ".log");
         const env = { ...process.env, LOG: log, ACTIVATION: mock, MISMATCH: mismatch ? "1" : "" };
         const activate = () =>
-          run(["bash", join(import.meta.dirname, "../storage/mock-activation.sh"), local, mode], {
-            env,
-          });
+          execFileSync(
+            "bash",
+            [join(import.meta.dirname, "../storage/mock-activation.sh"), local, mode],
+            {
+              env,
+            },
+          );
         if (mismatch) expect(activate).toThrow();
         else activate();
         const commands = text(log).split("\n");

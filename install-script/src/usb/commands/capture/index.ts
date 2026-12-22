@@ -6,12 +6,12 @@ import { backup } from "@/usb/mount";
 
 const schema = z.object({ positionals: z.tuple([ip, backup.optional()]) });
 
-function run({ args, output }: CommandContext<typeof schema>) {
+async function run({ args, exec, output }: CommandContext<typeof schema>) {
   const [host, resume] = args.positionals;
   const name = resume ?? "nvme-" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
   output.println("MARSBACKUP: " + name);
-  using $ = remote(host);
-  $({ task: "capture", name, resume: !!resume });
+  await using $ = remote(exec, host);
+  await $({ task: "capture", name, resume: !!resume });
 }
 
 export const captureCommand = defineCommand({

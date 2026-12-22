@@ -7,8 +7,8 @@ const schema = z.object({
   positionals: z.tuple([ip, z.string().min(1).optional().meta({ title: "INCOMPLETE_DIR" })]),
 });
 
-async function run({ args }: CommandContext<typeof schema>) {
-  await backupDisk(...args.positionals);
+async function run({ args, exec }: CommandContext<typeof schema>) {
+  await backupDisk(exec, ...args.positionals);
 }
 
 export const diskCommand = defineCommand({

@@ -1,3 +1,4 @@
+import type { Exec } from "hacksh";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import { checkManifest, diskSize, ensure, osDevice, text } from "@/lib/io";
@@ -80,11 +81,11 @@ type Device = z.infer<typeof device> & { children?: Device[] };
 const tree: z.ZodType<Device> = device.extend({ children: z.lazy(() => tree.array()).optional() });
 export const lsblk = z.object({ blockdevices: tree.array() });
 
-export async function verifyBackup(settings: string, image: string) {
+export async function verifyBackup(exec: Exec, settings: string, image: string) {
   const live = resolve(settings);
   const dir = resolve(image);
   const id = osDevice();
-  await checkLive(live);
+  await checkLive(exec, live);
   await checkManifest(dir, diskFiles);
   const offline = lsblk
     .extend({ osDevice: z.literal(id), osPath: z.string() })
@@ -95,7 +96,10 @@ export async function verifyBackup(settings: string, image: string) {
     ),
     "Phase 3 NVMe identity mismatch",
   );
-  const members = compareRaid(archiveEntry(live, "raid.txt"), text(join(dir, "raid.txt")));
+  const members = compareRaid(
+    await archiveEntry(exec, live, "raid.txt"),
+    text(join(dir, "raid.txt")),
+  );
   await verifyImage(join(dir, "disk.img.zst"), diskSize, text(join(dir, "source.sha256")).trim());
   return { live, offline, members };
 }

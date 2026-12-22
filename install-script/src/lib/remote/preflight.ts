@@ -1,10 +1,20 @@
 import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { basename } from "node:path";
-import { ensure, run } from "../io";
+import { spawnSync } from "node:child_process";
+import { ensure } from "../io";
 
-export function query(...args: string[]) {
-  return run(args).trim();
+// Standalone rescue worker: no CLI dependencies. Preserve the exact serial bytes.
+function readOutput(file: string, ...args: string[]) {
+  const result = spawnSync(file, args, { stdio: ["ignore", "pipe", "inherit"] });
+  if (result.error) throw result.error;
+  ensure(result.status === 0, file + " failed");
+  return result.stdout;
+}
+export function query(file: string, ...args: string[]) {
+  return readOutput(file, ...args)
+    .toString()
+    .trim();
 }
 
 export function preflight(device: string, size: number) {
@@ -13,7 +23,7 @@ export function preflight(device: string, size: number) {
   const resolved = query("readlink", "-e", device);
   ensure(/^\/dev\/nvme\d+n\d+$/.test(resolved), "Invalid NVMe path");
   ensure(query("blockdev", "--getsize64", device) === String(size), "Unexpected disk size");
-  const serial = run(["lsblk", "-bdno", "SERIAL", device]);
+  const serial = readOutput("lsblk", "-bdno", "SERIAL", device);
   ensure(
     createHash("sha256").update(serial).digest("hex") ===
       "df96341f5a5b88015d700623c3d0b6f043649aa8a579b54fc3c0a09f942f957a",
@@ -37,7 +47,7 @@ export function checkTarget(resolved: string) {
     query("uname", "-m") === "x86_64" && statSync("/sys/firmware/efi/efivars").isDirectory(),
     "Boot rescue USB in x86_64 UEFI mode",
   );
-  run(["lsblk", "-o", "NAME,TYPE,TRAN,SIZE,MODEL,MOUNTPOINTS"], { interactive: true });
+  console.log(query("lsblk", "-o", "NAME,TYPE,TRAN,SIZE,MODEL,MOUNTPOINTS"));
   const media = query("findmnt", "-nro", "SOURCE", "/iso");
   const disks = query("lsblk", "-srnpo", "NAME,TYPE", media)
     .split("\n")

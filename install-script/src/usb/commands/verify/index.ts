@@ -8,8 +8,8 @@ const disk = z
   .meta({ title: "DISK" });
 const schema = z.object({ positionals: z.tuple([disk]) });
 
-function run({ args }: CommandContext<typeof schema>) {
-  media(args.positionals[0], false, false);
+async function run({ args, exec }: CommandContext<typeof schema>) {
+  await media(exec, args.positionals[0], false, false);
 }
 
 export const verifyCommand = defineCommand({

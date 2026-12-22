@@ -40,22 +40,17 @@ export function destination(prefix: string, suffix = "") {
   return dir;
 }
 
-// Use inherited terminal descriptors for prompts and direct file descriptors
-// for binary transfers. Only bounded command output is captured in memory.
-type Options = {
-  input?: string;
-  output?: string;
-  append?: boolean;
-  interactive?: boolean;
-  env?: NodeJS.ProcessEnv;
-  cwd?: string;
-};
-export function run(cmd: string[], opts: Options = {}) {
+// Binary data must bypass hacksh's text decoding and final-newline removal.
+export function transfer(
+  cmd: string[],
+  output: string | undefined,
+  opts: { input?: string; append?: boolean } = {},
+) {
   const fd =
-    opts.output === undefined
+    output === undefined
       ? undefined
       : openSync(
-          opts.output,
+          output,
           constants.O_WRONLY |
             (opts.append ? constants.O_APPEND : constants.O_TRUNC) |
             constants.O_CREAT |
@@ -65,18 +60,10 @@ export function run(cmd: string[], opts: Options = {}) {
   try {
     const result = spawnSync(cmd[0], cmd.slice(1), {
       input: opts.input,
-      cwd: opts.cwd,
-      env: opts.env,
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: [
-        opts.input !== undefined ? "pipe" : "inherit",
-        fd ?? (opts.interactive ? "inherit" : "pipe"),
-        "inherit",
-      ],
+      stdio: [opts.input === undefined ? "ignore" : "pipe", fd ?? "inherit", "inherit"],
     });
     if (result.error) throw result.error;
     ensure(result.status === 0, `${cmd[0]} failed (${result.signal ?? result.status})`);
-    return result.stdout?.toString() ?? "";
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
@@ -97,8 +84,4 @@ export async function checkManifest(dir: string, files: string[]) {
     text(join(dir, "SHA256SUMS")) === (await manifest(dir, files)),
     "SHA256SUMS mismatch: " + dir,
   );
-}
-
-export function hasCommand(name: string) {
-  return spawnSync("which", [name], { stdio: "ignore" }).status === 0;
 }
