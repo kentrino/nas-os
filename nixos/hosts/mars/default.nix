@@ -4,6 +4,7 @@
     ./disk.nix
     ../../modules/networking
     ../../modules/services/access.nix
+    ../../modules/services/samba.nix
     ../../modules/storage
   ];
 
