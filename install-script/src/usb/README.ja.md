@@ -8,9 +8,11 @@ Mac が SSH でチャンクごとの処理を制御するため、取得中は�
 
 ## 準備
 
+Mac の Nix 環境に nixpkgs の `xorriso` と `e2fsprogs` を追加する。以下で 3 コマンドのパスを確認する。
+
 ```sh
 pnpm install --frozen-lockfile
-brew install xorriso e2fsprogs
+/usr/bin/which xorriso mkfs.ext4 debugfs
 mars=./install-script/src/mars.ts
 "$mars" usb inspect
 ```
@@ -31,6 +33,8 @@ diskutil eject diskN
 ```
 
 GPT の先頭に 8 GiB の FAT32 EFI システムパーティション MARSRESCUE、残りに暗号化なしの ext4 MARSBACKUP を作る。prepare の最後にも verify と同じ照合を行う。Mac が ext4 を認識できない場合は「無視」を選ぶ。作成後に Etcher や prepare で再書き込みするとバックアップが失われる。verify は起動試験を含まない。
+
+フォーマット完了後にマウントやコピーで停止した場合は、必要に応じて安全に取り出して再接続し、同じ USB シリアルで `"$mars" usb prepare "$device" --resume` を実行する。MARSRESCUE のみを sudo でマウントし、既存ファイルを上書きせずに不足分をコピーして照合する。MARSBACKUP は検査のみ。再開時に `--erase` は使わない。
 
 ## P3 から P4 へ
 

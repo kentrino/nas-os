@@ -6,9 +6,11 @@ Keep the Mac connected during capture. It controls each chunk over SSH. The imag
 
 Complete P0, rebuild the [rescue ISO](../../../p1-rescue-usb/README.md) on Linux with this revision and [download it](../download/README.md). On the Mac, run from the repository root.
 
+Add `xorriso` and `e2fsprogs` from nixpkgs to the Mac’s Nix environment. Check that all three commands are on PATH.
+
 ```sh
 pnpm install --frozen-lockfile
-brew install xorriso e2fsprogs
+/usr/bin/which xorriso mkfs.ext4 debugfs
 mars=./install-script/src/mars.ts
 "$mars" usb inspect
 device=usb-XXXXXXXX
@@ -26,6 +28,8 @@ diskutil eject diskN
 ```
 
 The GPT contains an 8 GiB FAT32 EFI system partition MARSRESCUE and unencrypted ext4 MARSBACKUP in the remaining space. Ignore macOS prompts to initialize ext4. Preparation includes verification of files and filesystem metadata. Test boot separately. Reflashing the disk destroys backups.
+
+If mounting or copying failed after both partitions were formatted, safely eject and reconnect if needed. Run `"$mars" usb prepare "$device" --resume` with the same serial. It mounts MARSRESCUE with sudo, copies missing files without overwriting existing ones and verifies the result. MARSBACKUP is only inspected. Do not use `--erase` to resume.
 
 Boot in UEFI mode with all four HDDs attached. Verify the SSH host key per P1. Substitute the actual address, capture name and directories below.
 
