@@ -18,7 +18,6 @@ in
     restartUnits = [ "samba-smbd.service" ];
   };
 
-  networking.firewall.interfaces.enp1s0.allowedTCPPorts = [ 445 ];
   services.samba = {
     enable = true;
     nmbd.enable = false;
@@ -28,7 +27,6 @@ in
         "server role" = "standalone server";
         "map to guest" = "Never";
         "smb ports" = "445";
-        "hosts allow" = "127.0.0.1 192.168.0.0/24";
         "hosts deny" = "ALL";
         "load printers" = "no";
         "disable spoolss" = "yes";

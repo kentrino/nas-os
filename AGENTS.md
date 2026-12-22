@@ -17,9 +17,9 @@ ssh "${mars_opts[@]}" "kentrino@$mars_host" 'hostname; id'
 mars_admin 'hostname; readlink -f /run/current-system; systemctl --failed; cat /proc/mdstat'
 ```
 
-- Use Tailscale on antares (kentrino.github) for production OpenSSH. Confirm mars with `tailscale status` and the pinned host key. LAN DHCP addresses are for SMB and rescue access only. Before replacing or re-enrolling antares, update both management addresses in `nixos/modules/networking/default.nix` from a working session or the NAS console. Stop on a mismatch. The rescue environment has a separate host identity.
+- Use Tailscale on antares (kentrino.github) for production OpenSSH and SMB. Confirm mars with `tailscale status` and the pinned host key. LAN DHCP addresses are for rescue access only. Before replacing or re-enrolling antares, update both management addresses in `nixos/modules/networking/default.nix` from a working session or the NAS console. Stop on a mismatch. The rescue environment has a separate host identity.
 - Use `kentrino` for user checks. Interactive sudo requires its Linux password. Use the root key for authorized noninteractive administration. SSH is public-key only.
-- Finder connects to `smb://192.168.0.191/volume1` and `smb://192.168.0.191/volume2` as `kentrino`. The Mac login Keychain items are `mars-smb`, `mars-sudo` and `mars-root`. Never print passwords, hashes or private keys in chat, logs or command arguments.
+- Finder connects to `smb://mars.tailc3d865.ts.net/volume1` and `smb://mars.tailc3d865.ts.net/volume2` as `kentrino`. The Mac login Keychain items are `mars-smb`, `mars-sudo` and `mars-root`. Never print passwords, hashes or private keys in chat, logs or command arguments.
 - Keep private keys and plaintext outside the flake and Git. The NAS age key lives at `/var/lib/sops-nix/key.txt`. Use [SOPS](docs/keys.md) for changes. With `users.mutableUsers = false`, manual password changes do not persist through activation.
 
 ## Review and stage a deployment
