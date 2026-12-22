@@ -11,8 +11,8 @@ const schema = z.object({
     .meta({ env: false, description: "内蔵 NVMe を消去して導入する（端末で再確認）" }),
 });
 
-async function run({ args, exec }: CommandContext<typeof schema>) {
-  await install(exec, ...args.positionals, args.eraseNvme);
+async function run({ args }: CommandContext<typeof schema>) {
+  await install(...args.positionals, args.eraseNvme);
 }
 
 export const installCommand = defineCommand({

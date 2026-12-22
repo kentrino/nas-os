@@ -1,4 +1,4 @@
-import type { Exec } from "hacksh";
+import { getContext } from "hacksh";
 import {
   copyFileSync,
   mkdirSync,
@@ -11,7 +11,8 @@ import {
 import { join } from "node:path";
 import { ensure, keys, manifest, root } from "@/lib/io";
 
-export async function build(exec: Exec) {
+export async function build() {
+  const { exec } = getContext();
   const dir = join(root, "p1-rescue-usb");
   const work = mkdtempSync(join(dir, ".build-"));
   const key = join(work, "rescue.key");
@@ -49,7 +50,7 @@ export async function build(exec: Exec) {
         "--no-update-lock-file",
         `path:${src}#nixosConfigurations.rescue.config.system.build.isoImage`,
       ],
-      { stdout: "inherit", stderr: "inherit", env },
+      { stdout: "print", stderr: "print", env },
     );
     const folder = join(result, "iso");
     const images = readdirSync(folder).filter((file) => file.endsWith(".iso"));

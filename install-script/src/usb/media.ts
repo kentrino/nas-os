@@ -1,4 +1,4 @@
-import type { Exec } from "hacksh";
+import { getContext } from "hacksh";
 import { identity } from "./commands/inspect/identity";
 import { physical, plist, inspect } from "./commands/inspect/inspect";
 import { closeSync, existsSync, mkdtempSync, openSync, readSync, rmSync, writeSync } from "node:fs";
@@ -25,7 +25,8 @@ function confirm(id: string) {
   }
 }
 
-async function sudo(exec: Exec, ...args: string[]) {
+async function sudo(...args: string[]) {
+  const { exec } = getContext();
   await exec("/usr/bin/sudo", args, {
     interactive: true,
     stdin: "inherit",
@@ -34,9 +35,9 @@ async function sudo(exec: Exec, ...args: string[]) {
   });
 }
 
-async function checkLayout(exec: Exec, id: string) {
-  const disk = await physical(exec, id);
-  const parts = (await plist(exec, "list", "-plist", id)).AllDisksAndPartitions[0].Partitions;
+async function checkLayout(id: string) {
+  const disk = await physical(id);
+  const parts = (await plist("list", "-plist", id)).AllDisksAndPartitions[0].Partitions;
   ensure(
     parts.length === 2 &&
       parts[0].Content === "EFI" &&
@@ -47,7 +48,8 @@ async function checkLayout(exec: Exec, id: string) {
   );
 }
 
-async function tools(exec: Exec) {
+async function tools() {
+  const { exec } = getContext();
   const mkfs = join(
     (await exec("brew", ["--prefix", "e2fsprogs"])).stdout.trim(),
     "sbin/mkfs.ext4",
@@ -62,7 +64,8 @@ async function tools(exec: Exec) {
   return { mkfs, debug };
 }
 
-async function extract(exec: Exec, work: string) {
+async function extract(work: string) {
+  const { exec } = getContext();
   const dir = join(work, "iso");
   // ISO 9660 primary volume descriptor at logical sector 16.
   const fd = openSync(iso, "r");
@@ -98,9 +101,10 @@ async function extract(exec: Exec, work: string) {
   return dir;
 }
 
-async function mounted(exec: Exec, id: string) {
+async function mounted(id: string) {
+  const { exec } = getContext();
   await exec(diskutil, ["mount", id + "s1"]);
-  const part = await plist(exec, "info", "-plist", id + "s1");
+  const part = await plist("info", "-plist", id + "s1");
   ensure(
     part.VolumeName === "MARSRESCUE" && part.MountPoint?.startsWith("/Volumes/"),
     "Wrong rescue volume",
@@ -108,26 +112,24 @@ async function mounted(exec: Exec, id: string) {
   return part.MountPoint as string;
 }
 
-export async function media(exec: Exec, target: string, prepare: boolean, erase: boolean) {
-  const selected = prepare ? await inspect(exec, target) : undefined;
-  const initial = selected ?? (await physical(exec, target));
+export async function media(target: string, prepare: boolean, erase: boolean) {
+  const { exec } = getContext();
+  const selected = prepare ? await inspect(target) : undefined;
+  const initial = selected ?? (await physical(target));
   const id = initial.id;
   console.log(initial, "8 GiB FAT32 MARSRESCUE + remaining unencrypted ext4 MARSBACKUP");
-  const { mkfs, debug } = await tools(exec);
+  const { mkfs, debug } = await tools();
   const work = mkdtempSync(join(tmpdir(), "mars-iso-"));
   try {
-    const dir = await extract(exec, work);
+    const dir = await extract(work);
     if (selected) {
       if (!erase) return console.log("Dry run only. No disk changes.");
       confirm(selected.deviceId);
-      await sudo(exec, "-v");
-      const current = await inspect(exec, target);
+      await sudo("-v");
+      const current = await inspect(target);
       const write = async (...args: string[]) => {
-        ensure(
-          (await identity(exec, id, target)).connection === selected.connection,
-          "USB reconnected",
-        );
-        await sudo(exec, ...args);
+        ensure((await identity(id, target)).connection === selected.connection, "USB reconnected");
+        await sudo(...args);
       };
       ensure(
         current.volume === selected.volume &&
@@ -156,20 +158,17 @@ export async function media(exec: Exec, target: string, prepare: boolean, erase:
         "-t",
         linux,
       );
-      await checkLayout(exec, id);
+      await checkLayout(id);
       await exec(diskutil, ["unmountDisk", id]);
       await write("/sbin/newfs_msdos", "-F", "32", "-v", "MARSRESCUE", "/dev/r" + id + "s1");
       await write(mkfs, "-F", "-m", "0", "-L", "MARSBACKUP", "/dev/r" + id + "s2");
     }
-    await checkLayout(exec, id);
-    const mount = await mounted(exec, id);
+    await checkLayout(id);
+    const mount = await mounted(id);
     try {
       if (selected) {
-        ensure(
-          (await identity(exec, id, target)).connection === selected.connection,
-          "USB reconnected",
-        );
-        await sudo(exec, "/bin/cp", "-RX", dir + "/.", mount);
+        ensure((await identity(id, target)).connection === selected.connection, "USB reconnected");
+        await sudo("/bin/cp", "-RX", dir + "/.", mount);
         await exec("sync", []);
       }
       const files = (await exec("find", [".", "-type", "f"], { cwd: dir })).stdout

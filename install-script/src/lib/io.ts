@@ -1,3 +1,4 @@
+import { getContext } from "hacksh";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createReadStream, closeSync, constants, mkdirSync, openSync, readFileSync } from "node:fs";
@@ -27,7 +28,7 @@ export function osDevice() {
   return id;
 }
 
-export function destination(prefix: string, suffix = "") {
+export function destination(prefix: string, suffix = "", announce = true) {
   const base = resolve(process.env.BACKUP_ROOT || join(root, "backup"));
   mkdirSync(base, { recursive: true, mode: 0o700 });
   const stamp = new Date()
@@ -36,36 +37,38 @@ export function destination(prefix: string, suffix = "") {
     .replace(/\.\d+Z$/, "Z");
   const dir = join(base, prefix + stamp + suffix);
   mkdirSync(dir, { mode: 0o700 });
-  console.log("Mac:", dir);
+  if (announce) getContext().logger.info("Mac: " + dir);
   return dir;
 }
 
 // Binary data must bypass hacksh's text decoding and final-newline removal.
 export function transfer(
   cmd: string[],
-  output: string | undefined,
+  output: string,
   opts: { input?: string; append?: boolean } = {},
 ) {
-  const fd =
-    output === undefined
-      ? undefined
-      : openSync(
-          output,
-          constants.O_WRONLY |
-            (opts.append ? constants.O_APPEND : constants.O_TRUNC) |
-            constants.O_CREAT |
-            constants.O_NOFOLLOW,
-          0o600,
-        );
+  const fd = openSync(
+    output,
+    constants.O_WRONLY |
+      (opts.append ? constants.O_APPEND : constants.O_TRUNC) |
+      constants.O_CREAT |
+      constants.O_NOFOLLOW,
+    0o600,
+  );
   try {
     const result = spawnSync(cmd[0], cmd.slice(1), {
       input: opts.input,
-      stdio: [opts.input === undefined ? "ignore" : "pipe", fd ?? "inherit", "inherit"],
+      stdio: [opts.input === undefined ? "ignore" : "pipe", fd, "pipe"],
     });
     if (result.error) throw result.error;
-    ensure(result.status === 0, `${cmd[0]} failed (${result.signal ?? result.status})`);
+    if (result.status !== 0) {
+      const detail = result.stderr.toString().trim();
+      throw new Error(
+        `${cmd[0]} failed (${result.signal ?? result.status})` + (detail ? "\n" + detail : ""),
+      );
+    }
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    closeSync(fd);
   }
 }
 

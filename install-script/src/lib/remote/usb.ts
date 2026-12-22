@@ -1,68 +1,71 @@
-import { lstatSync, mkdtempSync, rmdirSync } from "node:fs";
-import { join } from "node:path";
-import { ensure, transfer } from "../io";
-import { query } from "./preflight";
+import { ensure } from "../io";
+import { command, quote, type Remote } from "../remote";
+import { guard } from "./preflight";
 
-function partition(resolved: string) {
-  const media = query("findmnt", "-nro", "SOURCE", "--mountpoint", "/iso");
+async function partition($: Remote, resolved: string) {
+  const query = (...args: string[]) => $.run(args.map(quote).join(" "));
+  const media = await query("findmnt", "-nro", "SOURCE", "--mountpoint", "/iso");
   ensure(/^\/dev\/sd[a-z]+1$/.test(media), "Unexpected boot partition");
   const parent = media.slice(0, -1);
   const backup = parent + "2";
   ensure(
-    parent !== resolved && query("lsblk", "-dnro", "TRAN", parent) === "usb",
+    parent !== resolved && (await query("lsblk", "-dnro", "TRAN", parent)) === "usb",
     "Expected USB boot disk",
   );
-  ensure(query("lsblk", "-dnro", "PTTYPE", parent) === "gpt", "Expected GPT");
+  ensure((await query("lsblk", "-dnro", "PTTYPE", parent)) === "gpt", "Expected GPT");
   ensure(
-    query("lsblk", "-nrpo", "NAME", parent) === [parent, media, backup].join("\n"),
+    (await query("lsblk", "-nrpo", "NAME", parent)) === [parent, media, backup].join("\n"),
     "Unexpected USB layout",
   );
-  function check(part: string, key: string, value: string, probe = false) {
+  async function check(part: string, key: string, value: string, probe = false) {
     ensure(
-      query("blkid", "-s", key, ...(probe ? ["-p"] : []), "-o", "value", part) === value,
+      (await query("blkid", "-s", key, ...(probe ? ["-p"] : []), "-o", "value", part)) === value,
       "Unexpected " + key + " on " + part,
     );
   }
-  check(media, "LABEL", "MARSRESCUE");
-  check(media, "TYPE", "vfat");
-  ensure(query("blockdev", "--getsize64", media) === "8589934592", "Invalid rescue size");
-  check(backup, "LABEL", "MARSBACKUP");
-  check(backup, "TYPE", "ext4");
-  check(backup, "PART_ENTRY_TYPE", "0fc63daf-8483-4772-8e79-3d69d8477de4", true);
-  ensure(!query("lsblk", "-nro", "MOUNTPOINTS", backup), "Backup partition already mounted");
+  await check(media, "LABEL", "MARSRESCUE");
+  await check(media, "TYPE", "vfat");
+  ensure((await query("blockdev", "--getsize64", media)) === "8589934592", "Invalid rescue size");
+  await check(backup, "LABEL", "MARSBACKUP");
+  await check(backup, "TYPE", "ext4");
+  await check(backup, "PART_ENTRY_TYPE", "0fc63daf-8483-4772-8e79-3d69d8477de4", true);
+  ensure(
+    !(await query("lsblk", "-nro", "MOUNTPOINTS", backup)),
+    "Backup partition already mounted",
+  );
   return backup;
 }
 
+export type Mounted = {
+  run: (line: string) => Promise<string>;
+  download: (line: string, file: string) => Promise<void>;
+};
+
 export async function withBackup(
-  resolved: string,
+  $: Remote,
+  device: string,
+  size: number,
   mode: "ro" | "rw",
-  action: (base: string) => Promise<void>,
+  action: (usb: Mounted) => Promise<void>,
 ) {
-  const backup = partition(resolved);
-  const base = mkdtempSync("/tmp/mars-");
+  const resolved = await $.run(guard(device, size) + 'echo "$resolved"');
+  const part = await partition($, resolved);
+  const base = await $`mktemp -d /tmp/mars-XXXXXXXXXX`;
+  ensure(/^\/tmp\/mars-[a-zA-Z0-9]{10}$/.test(base), "Unexpected mount directory");
+  const verify = command`[[ $(findmnt -nro SOURCE --mountpoint ${base}) == ${part} ]]
+cd ${base}
+`;
   let mounted = false;
   try {
-    query("mount", "-t", "ext4", "-o", mode + ",nosuid,nodev,noexec", backup, base);
+    await $`mount -t ext4 -o ${mode + ",nosuid,nodev,noexec"} ${part} ${base}`;
     mounted = true;
-    ensure(
-      query("findmnt", "-nro", "SOURCE", "--mountpoint", base) === backup,
-      "Wrong mounted partition",
-    );
-    await action(base);
-    if (mode === "rw") query("sync", "-f", base);
+    await action({
+      run: (line) => $.run(verify + line),
+      download: (line, file) => $.download(guard(device, size) + verify + line, file),
+    });
+    if (mode === "rw") await $.run(verify + "sync -f .");
   } finally {
-    if (mounted) query("umount", base);
-    rmdirSync(base);
+    if (mounted) await $`umount ${base}`;
+    await $`rmdir ${base}`;
   }
-}
-
-export function copyFile(base: string, name: string, file: string) {
-  const dir = join(base, name);
-  ensure(lstatSync(dir).isDirectory(), "Unsafe backup directory");
-  for (const marker of ["checkpoint", ".capturing"]) {
-    ensure(!lstatSync(join(dir, marker), { throwIfNoEntry: false }), "Incomplete backup");
-  }
-  const path = join(dir, file);
-  ensure(lstatSync(path).isFile(), "Unsafe backup file");
-  transfer(["cat", path], undefined);
 }

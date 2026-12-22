@@ -1,49 +1,48 @@
-import type { Exec } from "hacksh";
+import { sshKey } from "./io";
 import { sshSession } from "./ssh";
-import { join } from "node:path";
-import { buildSync } from "esbuild";
-import { diskSize, osDevice, sshKey } from "./io";
-import type { Request } from "./remote/worker";
 
-export function bundleWorker() {
-  return buildSync({
-    entryPoints: [join(import.meta.dirname, "remote/worker.ts")],
-    platform: "node",
-    format: "esm",
-    target: "node24",
-    bundle: true,
-    write: false,
-    minify: true,
-    loader: { ".sh": "text" },
-  }).outputFiles[0].text;
+export function quote(value: string | number) {
+  return "'" + String(value).replaceAll("'", "'\\''") + "'";
 }
 
-// Reuse the bundle, but preflight each new SSH session.
-export function remote(exec: Exec, ip: string) {
-  const input = bundleWorker();
-  const device = osDevice();
-  const session = sshSession(exec, "root@" + ip, [
-    "-i",
-    sshKey,
-    "-o",
-    "IdentitiesOnly=yes",
-    "-o",
-    "HostKeyAlias=mars-rescue",
-    "-o",
-    "StrictHostKeyChecking=yes",
-    "-o",
-    "ServerAliveInterval=15",
-    "-o",
-    "ServerAliveCountMax=3",
-  ]);
-  function execute(request: Request, output?: string) {
-    const payload = Buffer.from(JSON.stringify({ device, size: diskSize, request })).toString(
-      "base64",
-    );
-    return session.execute(false, ["node", "--input-type=module", "-", payload], {
-      input,
-      output,
-    });
-  }
-  return Object.assign(execute, { [Symbol.asyncDispose]: session[Symbol.asyncDispose] });
+// Interpolations are always individual arguments. Only literals supply shell syntax.
+export function command(parts: TemplateStringsArray, ...args: (string | number)[]) {
+  return parts.reduce((line, part, i) => line + quote(args[i - 1]) + part);
 }
+
+export function remote(host: string) {
+  const session =
+    host === "mars"
+      ? sshSession(host)
+      : sshSession("root@" + host, [
+          "-i",
+          sshKey,
+          "-o",
+          "IdentitiesOnly=yes",
+          "-o",
+          "HostKeyAlias=mars-rescue",
+          "-o",
+          "StrictHostKeyChecking=yes",
+          "-o",
+          "ServerAliveInterval=15",
+          "-o",
+          "ServerAliveCountMax=3",
+        ]);
+  const bash = (line: string) => "bash -euo pipefail -c " + quote("umask 077\n" + line);
+  const run = (line: string) => session.execute(false, [bash(line)]);
+  return Object.assign((...args: Parameters<typeof command>) => run(command(...args)), {
+    run,
+    print: (...args: Parameters<typeof command>) =>
+      session.execute(false, [bash(command(...args))], { print: true }),
+    download: async (line: string, output: string) => {
+      await session.execute(false, [bash(line)], { output });
+    },
+    sudo: async (line: string, { print = false } = {}) => {
+      // hacksh prints complete lines. End the sudo prompt with a newline before it waits.
+      const sudo = print ? command`sudo -p ${"[sudo] password for %p:\n"}` : "sudo";
+      await session.execute(true, [sudo + " /bin/" + bash(line)], { print });
+    },
+    [Symbol.asyncDispose]: session[Symbol.asyncDispose],
+  });
+}
+export type Remote = ReturnType<typeof remote>;

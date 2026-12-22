@@ -4,8 +4,8 @@ import { inspect } from "./inspect";
 
 const schema = z.object({});
 
-async function run({ exec, output }: CommandContext<typeof schema>) {
-  output.println(JSON.stringify(await inspect(exec), null, 2));
+async function run({ output }: CommandContext<typeof schema>) {
+  output.println(JSON.stringify(await inspect(), null, 2));
 }
 
 export const inspectCommand = defineCommand({

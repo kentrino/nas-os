@@ -1,4 +1,3 @@
-import { defineCommand, runCommand, type Exec } from "hacksh";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,9 +46,4 @@ Parent Disk : sd${i}
     return { name: "sd" + i, type: "disk", children: [part] };
   });
   return { report, disks: lsblk.parse({ blockdevices }) };
-}
-
-export async function withExec(action: (exec: Exec) => Promise<void>) {
-  const command = defineCommand({ name: "fixture", run: ({ exec }) => action(exec) });
-  if ((await runCommand(command, [])) !== 0) throw new Error("Fixture command failed");
 }

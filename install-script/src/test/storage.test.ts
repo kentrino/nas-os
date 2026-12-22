@@ -94,6 +94,7 @@ test.runIf(process.env.MARS_TEST_NIX === "1")(
             [join(import.meta.dirname, "../storage/mock-activation.sh"), local, mode],
             {
               env,
+              stdio: "pipe",
             },
           );
         if (mismatch) expect(activate).toThrow();

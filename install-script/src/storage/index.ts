@@ -2,8 +2,8 @@ import { defineCommand, type CommandContext } from "hacksh";
 import { prepareStorage } from "./prepare";
 import { pair as schema } from "@/lib/args";
 
-async function run({ args, exec }: CommandContext<typeof schema>) {
-  return prepareStorage(exec, ...args.positionals);
+async function run({ args }: CommandContext<typeof schema>) {
+  return prepareStorage(...args.positionals);
 }
 
 export const storageCommand = defineCommand({

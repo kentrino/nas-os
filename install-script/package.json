@@ -10,8 +10,7 @@
     "fmt:check": "vp fmt --check \"src/**/*.ts\" vite.config.ts"
   },
   "dependencies": {
-    "esbuild": "0.28.2",
-    "hacksh": "0.34.0",
+    "hacksh": "0.41.0",
     "tsx": "4.23.16",
     "zod": "4.6.7"
   },

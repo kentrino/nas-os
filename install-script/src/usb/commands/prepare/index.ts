@@ -11,8 +11,8 @@ const schema = z.object({
   erase: z.boolean().default(false).meta({ env: false }),
 });
 
-async function run({ args, exec }: CommandContext<typeof schema>) {
-  await media(exec, args.positionals[0], true, args.erase);
+async function run({ args }: CommandContext<typeof schema>) {
+  await media(args.positionals[0], true, args.erase);
 }
 
 export const prepareCommand = defineCommand({

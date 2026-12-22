@@ -5,8 +5,8 @@ import { checkRescue } from "./rescue";
 
 const schema = z.object({ positionals: z.tuple([ip]) });
 
-async function run({ args, exec }: CommandContext<typeof schema>) {
-  await checkRescue(exec, args.positionals[0]);
+async function run({ args }: CommandContext<typeof schema>) {
+  await checkRescue(args.positionals[0]);
 }
 
 export const rescueCommand = defineCommand({

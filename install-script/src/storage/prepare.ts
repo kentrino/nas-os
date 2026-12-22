@@ -1,4 +1,3 @@
-import type { Exec } from "hacksh";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { z } from "zod";
@@ -63,10 +62,10 @@ export function generate(live: Disks, offline: Disks, members: ReturnType<typeof
   return result;
 }
 
-export async function prepareStorage(exec: Exec, settings: string, image: string) {
-  const { live, offline, members } = await verifyBackup(exec, settings, image);
+export async function prepareStorage(settings: string, image: string) {
+  const { live, offline, members } = await verifyBackup(settings, image);
   const data = generate(
-    lsblk.parse(JSON.parse(await archiveEntry(exec, live, "disks.json"))),
+    lsblk.parse(JSON.parse(await archiveEntry(live, "disks.json"))),
     offline,
     members,
   );

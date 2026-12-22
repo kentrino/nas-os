@@ -6,8 +6,8 @@ import { copy } from "./copy";
 
 const schema = z.object({ positionals: z.tuple([ip, backup]) });
 
-async function run({ args, exec }: CommandContext<typeof schema>) {
-  await copy(exec, ...args.positionals);
+async function run({ args }: CommandContext<typeof schema>) {
+  await copy(...args.positionals);
 }
 
 export const copyCommand = defineCommand({

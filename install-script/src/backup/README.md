@@ -16,13 +16,17 @@ Keep all four HDDs connected. The collector checks the NVMe by-id from `../../..
 
 | Collector | Contents |
 | --- | --- |
-| dump-system.sh | OS, network, services, packages, /etc, UGREEN settings and cron |
-| dump-storage.sh | NVMe partition table, RAID metadata and LVM layout |
-| dump-shares.sh | Accounts, groups, share root ACLs and Samba |
-| dump-docker.sh | Containers, image list, network and volume definitions |
-| dump-postgres.sh | Logical PostgreSQL dump as postgres on port 5432 |
+| system | OS, network, services, packages, /etc, UGREEN settings and cron |
+| storage | NVMe partition table, RAID metadata and LVM layout |
+| shares | Accounts, groups, share root ACLs and Samba |
+| docker | Containers, image list, network and volume definitions |
+| postgres | Logical PostgreSQL dump as database role `ugreen` on port 5432 |
 
-The Mac sends the scripts over SSH, copies the compressed archive from `/volume2/mars-backup-<timestamp>-<id>/` to the repository's `backup/` directory and checks SHA-256. To use an external disk, verify its mount and set `BACKUP_ROOT` to an absolute directory there.
+The collector runs as OS user `postgres` and uses its PostgreSQL password file when available. If prompted, enter the database password for `ugreen` in the terminal. This is separate from sudo authentication. Stop if you do not know it.
+
+If the database password is unknown, run `pnpm mars backup live --skip-postgres` from the repository root. Only a verified OS NVMe layout with local WAL and no external tablespaces permits `postgres SKIPPED_NVME`. This omits the SQL dump. Shut down UGOS cleanly and capture and verify the entire NVMe offline in P3. Previous FAILED results remain invalid.
+
+The Mac groups privileged commands into one interactive sudo session over SSH, copies the compressed archive from `/volume2/mars-backup-<timestamp>-<id>/` to the repository's `backup/` directory and checks SHA-256. To use an external disk, verify its mount and set `BACKUP_ROOT` to an absolute directory there.
 
 Review `status.txt` in the archive. Resolve any FAILED results, including database authentication errors, and rerun before proceeding. Live files may change during collection. Back up shared files, Docker volume contents and application data separately.
 
@@ -48,7 +52,7 @@ Install Node.js 24 and pnpm and zstd and have SSH, shasum and `~/.ssh/mars` avai
 ../mars.ts backup disk 192.168.0.191
 ```
 
-The existing Mac shortcut `~/backup-all.sh offline 192.168.0.191` also works. Use a rescue ISO with Node.js 24. The Mac bundles the TypeScript worker once and streams it to Node.js over SSH for each task. OpenSSH shares the connection within the command and closes it on exit. Each disk task checks the rescue hostname, NVMe size and serial fingerprint, mounts, swap, holders and unexpected md devices. No RAID assembly is required.
+The existing Mac shortcut `~/backup-all.sh offline 192.168.0.191` also works. TypeScript runs on the Mac. The rescue host only runs shell commands over SSH. OpenSSH shares the connection within the command and closes it on exit. Each disk task checks the rescue hostname, NVMe size and serial fingerprint, mounts, swap, holders and unexpected md devices. No RAID assembly is required.
 
 ## Check the result
 

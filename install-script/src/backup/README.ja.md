@@ -12,13 +12,17 @@ Mac に Node.js 24 と pnpm、SSH、zstd、tar を用意し、`ssh mars` で UGO
 
 NVMe は `../../../nixos/hosts/mars/os-device.local` の by-id、容量、シリアルで照合する。HDD 4 台を接続した状態で実行する。アーカイブ内の `raid.txt` が Phase 4 の照合元になる。旧形式のアーカイブは取り直す。Mac と NAS のコピーは圧縮のみで、追加の暗号化は行わない。
 
-| スクリプト | 主な取得内容 |
+| 収集項目 | 主な取得内容 |
 | --- | --- |
-| dump-system.sh | OS、ネットワーク、サービス、パッケージ、/etc、UGREEN 設定、cron |
-| dump-storage.sh | NVMe のパーティション表、RAID メタデータ、LVM 構成 |
-| dump-shares.sh | ユーザー、グループ、共有直下の ACL、Samba |
-| dump-docker.sh | コンテナ構成、イメージ一覧、ネットワーク、ボリューム定義 |
-| dump-postgres.sh | ローカル PostgreSQL の論理ダンプ（postgres ユーザー、5432 番） |
+| system | OS、ネットワーク、サービス、パッケージ、/etc、UGREEN 設定、cron |
+| storage | NVMe のパーティション表、RAID メタデータ、LVM 構成 |
+| shares | ユーザー、グループ、共有直下の ACL、Samba |
+| docker | コンテナ構成、イメージ一覧、ネットワーク、ボリューム定義 |
+| postgres | ローカル PostgreSQL の論理ダンプ（DB ロール `ugreen`、5432 番） |
+
+OS ユーザー `postgres` で実行し、既存の PostgreSQL パスワードファイルが使える場合はそれを利用する。入力を求められた場合は DB ロール `ugreen` のパスワードを端末で入力する。sudo のパスワードとは用途が異なる。不明な場合は推測せず中断する。
+
+DB パスワードが不明な場合はリポジトリ直下で `pnpm mars backup live --skip-postgres` を実行する。DB と WAL が所定の OS NVMe 上にあり、外部テーブルスペースがないことを確認した場合のみ `postgres SKIPPED_NVME` を記録する。SQL ダンプは含まれない。UGOS を正常にシャットダウンしてから P3 で NVMe 全体を取得・検証する。既存の FAILED は無効。
 
 NAS の `/volume2/mars-backup-日時-識別子/` に設定アーカイブを残し、Mac にコピーして SHA-256 を照合する。各項目の結果はアーカイブの `status.txt` に記録する。FAILED があれば部分バックアップとして扱い、エラーを確認して再取得する。PostgreSQL の認証やアプリの状態によっては取得できない。稼働中のファイルは同一時点のスナップショットではない。
 
@@ -50,7 +54,7 @@ Node.js 24 と pnpm、SSH、zstd、shasum、`~/.ssh/mars` を用意する。圧�
 ../mars.ts backup disk 192.168.0.191
 ```
 
-設定済みの Mac では `~/backup-all.sh offline 192.168.0.191` も使える。レスキュー USB には Node.js 24 を含む ISO を使う。Mac で TypeScript をまとめ、処理ごとに SSH の標準入力から Node.js に渡す。OpenSSH の接続はコマンド内で共有し、終了時に閉じる。ディスクを読むたびにホスト名、NVMe の容量とシリアルのハッシュ、マウント、swap、依存デバイス、予期しない md デバイスの有無を確認する。RAID の組み立ては不要。
+設定済みの Mac では `~/backup-all.sh offline 192.168.0.191` も使える。Mac の TypeScript から SSH でコマンドを実行する。レスキュー側に Node.js は不要。OpenSSH の接続はコマンド内で共有し、終了時に閉じる。ディスクを読むたびにホスト名、NVMe の容量とシリアルのハッシュ、マウント、swap、依存デバイス、予期しない md デバイスの有無を確認する。RAID の組み立ては不要。
 
 ## 取得結果を確認する
 

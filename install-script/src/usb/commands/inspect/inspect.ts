@@ -1,11 +1,12 @@
-import type { Exec } from "hacksh";
+import { getContext } from "hacksh";
 import { inspectStep } from "./log";
 import { identity } from "./identity";
 import { ensure } from "@/lib/io";
 
 const diskutil = "/usr/sbin/diskutil";
 
-export async function plist(exec: Exec, ...args: string[]) {
+export async function plist(...args: string[]) {
+  const { exec } = getContext();
   const { stdout: input } = await exec(diskutil, args, { display: false });
   return JSON.parse(
     (await exec("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], { input, display: false }))
@@ -26,17 +27,17 @@ export function checkDisk(info: Record<string, unknown>) {
   );
 }
 
-export async function physical(exec: Exec, id: string) {
+export async function physical(id: string) {
   ensure(/^disk[0-9]+$/.test(id), "Expected a whole disk identifier");
-  const info = await plist(exec, "info", "-plist", id);
+  const info = await plist("info", "-plist", id);
   checkDisk(info);
   ensure(info.DeviceIdentifier === id, "Disk changed");
   return { id, bytes: info.TotalSize, model: info.MediaName };
 }
 
-export async function inspect(exec: Exec, expected?: string) {
+export async function inspect(expected?: string) {
   const volume = await inspectStep("Pleiades の確認", () =>
-    plist(exec, "info", "-plist", "/Volumes/Pleiades"),
+    plist("info", "-plist", "/Volumes/Pleiades"),
   );
   ensure(
     volume.MountPoint === "/Volumes/Pleiades" &&
@@ -47,8 +48,7 @@ export async function inspect(exec: Exec, expected?: string) {
   );
   const [container] = await inspectStep(
     "APFS 構成の取得",
-    async () =>
-      (await plist(exec, "apfs", "list", "-plist", volume.APFSContainerReference)).Containers,
+    async () => (await plist("apfs", "list", "-plist", volume.APFSContainerReference)).Containers,
   );
   ensure(
     container.Volumes.length === 1 &&
@@ -58,11 +58,11 @@ export async function inspect(exec: Exec, expected?: string) {
   );
   const store = container.PhysicalStores[0];
   const disk = await inspectStep("物理ディスクの確認", () =>
-    physical(exec, store.DeviceIdentifier.replace(/s2$/, "")),
+    physical(store.DeviceIdentifier.replace(/s2$/, "")),
   );
   const parts = await inspectStep(
     "パーティションの取得",
-    async () => (await plist(exec, "list", "-plist", disk.id)).AllDisksAndPartitions[0].Partitions,
+    async () => (await plist("list", "-plist", disk.id)).AllDisksAndPartitions[0].Partitions,
   );
   ensure(
     parts.length === 2 &&
@@ -74,7 +74,7 @@ export async function inspect(exec: Exec, expected?: string) {
   );
   return {
     ...disk,
-    ...(await identity(exec, disk.id, expected)),
+    ...(await identity(disk.id, expected)),
     volume: volume.VolumeUUID,
     partition: store.DiskUUID,
     used: container.Volumes[0].CapacityInUse,

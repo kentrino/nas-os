@@ -4,14 +4,14 @@ import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { artifactHash } from "@/download/artifact";
 import { main } from "@/cli";
-import { parseArgs } from "hacksh";
+import { getContext, parseArgs } from "hacksh";
 import { checkManifest, manifest, transfer } from "@/lib/io";
 import { checkLive, livePayload } from "@/backup/commands/live/live";
 import { capture, diskFiles } from "@/backup/commands/disk/disk";
 import { compareRaid, inventory, lsblk } from "@/backup/commands/verify/verify";
 import { install } from "@/install/install";
 import { generate } from "@/storage/prepare";
-import { fixture, temporary, withExec } from "./fixtures";
+import { fixture, temporary } from "./fixtures";
 
 test("artifact hash is bound to a single file", () => {
   const hash = "A".repeat(64);
@@ -33,57 +33,66 @@ test("install parses only explicit erase requests", async () => {
 });
 
 test("live archive and binary transfer", () =>
-  withExec(async (exec) =>
-    temporary(async (dir) => {
-      await exec("bash", ["-n"], {
-        input: livePayload("/dev/disk/by-id/nvme-eui.0123456789abcdef"),
-      });
-      const status = ["system", "storage", "shares", "docker", "postgres"]
-        .map((k) => k + " OK\n")
-        .join("");
-      transfer(["cat"], join(dir, "status.txt"), { input: status });
-      const file = "settings.tar.zst";
+  temporary(async (dir) => {
+    const { exec } = getContext();
+    await exec("bash", ["-n"], {
+      input: livePayload("/dev/disk/by-id/nvme-eui.0123456789abcdef"),
+    });
+    const status = ["system", "storage", "shares", "docker", "postgres"]
+      .map((k) => k + " OK\n")
+      .join("");
+    const file = "settings.tar.zst";
+    async function verify(result: string) {
+      transfer(["cat"], join(dir, "status.txt"), { input: result });
       await exec("tar", ["-cf", "raw.tar", "./status.txt"], { cwd: dir });
-      await exec("zstd", ["-q", "raw.tar", "-o", file], { cwd: dir });
+      await exec("zstd", ["-qf", "raw.tar", "-o", file], { cwd: dir });
       writeFileSync(join(dir, "SHA256SUMS"), await manifest(dir, [file]));
-      await checkLive(exec, dir);
-      appendFileSync(join(dir, file), "bad");
-      await expect(checkLive(exec, dir)).rejects.toThrow("SHA256SUMS");
-    }),
-  ));
+      await checkLive(dir);
+    }
+    await verify(status);
+    const skipped = status.replace("postgres OK", "postgres SKIPPED_NVME");
+    await verify(skipped);
+    await expect(verify(status.replace("postgres OK", "postgres FAILED"))).rejects.toThrow(
+      "Incomplete",
+    );
+    await expect(verify(skipped.replace("storage OK", "storage FAILED"))).rejects.toThrow(
+      "Incomplete",
+    );
+    appendFileSync(join(dir, file), "bad");
+    await expect(checkLive(dir)).rejects.toThrow("SHA256SUMS");
+  }));
 
 test("resume skips completed frames and verifies source independently", () =>
-  withExec(async (exec) =>
-    temporary(async (dir) => {
-      const path = (name: string) => join(dir, name);
-      const partial = path("disk.img.zst.partial");
-      writeFileSync(partial, "");
-      writeFileSync(path("checkpoint"), "fixture 0 0\n");
-      const offsets: number[] = [];
-      let drop = true,
-        source = "changed";
-      const captureFixture = () =>
-        capture(dir, "fixture", 7, 4, (task, file, offset, length) => {
-          if (task === "dump-os") {
-            offsets.push(offset);
-            if (drop && offset === 4) throw new Error("dropped");
-            transfer(["zstd", "-qc"], file, { input: "fixture".slice(offset, offset + length) });
-          } else if (task === "hash-os") {
-            writeFileSync(file, createHash("sha256").update(source).digest("hex"));
-          } else writeFileSync(file, task);
-        });
-      await expect(captureFixture()).rejects.toThrow("dropped");
-      appendFileSync(partial, "uncommitted");
-      drop = false;
-      await expect(captureFixture()).rejects.toThrow("Level 2");
-      expect(existsSync(path("disk.img.zst"))).toBe(false);
-      source = "fixture";
-      await captureFixture();
-      expect(offsets).toEqual([0, 4, 4]);
-      await checkManifest(dir, diskFiles);
-      expect((await exec("zstd", ["-dc", path("disk.img.zst")])).stdout).toBe("fixture");
-    }),
-  ));
+  temporary(async (dir) => {
+    const { exec } = getContext();
+    const path = (name: string) => join(dir, name);
+    const partial = path("disk.img.zst.partial");
+    writeFileSync(partial, "");
+    writeFileSync(path("checkpoint"), "fixture 0 0\n");
+    const offsets: number[] = [];
+    let drop = true,
+      source = "changed";
+    const captureFixture = () =>
+      capture(dir, "fixture", 7, 4, (task, file, offset, length) => {
+        if (task === "dump-os") {
+          offsets.push(offset);
+          if (drop && offset === 4) throw new Error("dropped");
+          transfer(["zstd", "-qc"], file, { input: "fixture".slice(offset, offset + length) });
+        } else if (task === "hash-os") {
+          writeFileSync(file, createHash("sha256").update(source).digest("hex"));
+        } else writeFileSync(file, task);
+      });
+    await expect(captureFixture()).rejects.toThrow("dropped");
+    appendFileSync(partial, "uncommitted");
+    drop = false;
+    await expect(captureFixture()).rejects.toThrow("Level 2");
+    expect(existsSync(path("disk.img.zst"))).toBe(false);
+    source = "fixture";
+    await captureFixture();
+    expect(offsets).toEqual([0, 4, 4]);
+    await checkManifest(dir, diskFiles);
+    expect((await exec("zstd", ["-dc", path("disk.img.zst")])).stdout).toBe("fixture");
+  }));
 
 test("RAID checks survive renumbering and reject changed pairs", () => {
   const { report, disks } = fixture();
@@ -102,32 +111,31 @@ test("RAID checks survive renumbering and reject changed pairs", () => {
   expect(() => inventory(report + report)).toThrow();
 });
 
-test("install stops at every failed gate and defaults to a dry run", () =>
-  withExec(async (exec) => {
-    for (const failure of ["config", "backup", "key", "build", "rescue", "prompt", "dry"]) {
-      const calls: string[] = [];
-      function gate(name: string) {
-        calls.push(name);
-        if (name === failure) throw new Error(name);
-        return name;
-      }
-      const actions = {
-        checkConfig: async () => void gate("config"),
-        verifyBackup: async () => {
-          gate("backup");
-        },
-        recoveryKey: async () => gate("key"),
-        build: async () => gate("build"),
-        checkRescue: async () => void gate("rescue"),
-        confirmErase: () => gate("prompt"),
-        deploy: async () => void gate("deploy"),
-      };
-      const check = install(exec, "127.0.0.1", "live", "disk", failure !== "dry", actions);
-      if (failure === "dry") await check;
-      else await expect(check).rejects.toThrow(failure);
-      expect(calls.at(-1)).toBe(failure === "dry" ? "rescue" : failure);
+test("install stops at every failed gate and defaults to a dry run", async () => {
+  for (const failure of ["config", "backup", "key", "build", "rescue", "prompt", "dry"]) {
+    const calls: string[] = [];
+    function gate(name: string) {
+      calls.push(name);
+      if (name === failure) throw new Error(name);
+      return name;
     }
-  }));
+    const actions = {
+      checkConfig: async () => void gate("config"),
+      verifyBackup: async () => {
+        gate("backup");
+      },
+      recoveryKey: async () => gate("key"),
+      build: async () => gate("build"),
+      checkRescue: async () => void gate("rescue"),
+      confirmErase: () => gate("prompt"),
+      deploy: async () => void gate("deploy"),
+    };
+    const check = install("127.0.0.1", "live", "disk", failure !== "dry", actions);
+    if (failure === "dry") await check;
+    else await expect(check).rejects.toThrow(failure);
+    expect(calls.at(-1)).toBe(failure === "dry" ? "rescue" : failure);
+  }
+});
 
 test("UGOS lsblk accepts human-readable sizes", () => {
   const disk = { name: "sda", type: "disk", size: "10.9T", mountpoints: null };

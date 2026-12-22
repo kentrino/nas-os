@@ -1,62 +1,51 @@
-import { createHash } from "node:crypto";
-import { readdirSync, statSync } from "node:fs";
-import { basename } from "node:path";
-import { spawnSync } from "node:child_process";
 import { ensure } from "../io";
+import { command, type Remote } from "../remote";
 
-// Standalone rescue worker: no CLI dependencies. Preserve the exact serial bytes.
-function readOutput(file: string, ...args: string[]) {
-  const result = spawnSync(file, args, { stdio: ["ignore", "pipe", "inherit"] });
-  if (result.error) throw result.error;
-  ensure(result.status === 0, file + " failed");
-  return result.stdout;
-}
-export function query(file: string, ...args: string[]) {
-  return readOutput(file, ...args)
-    .toString()
-    .trim();
-}
+export const serialHash = "df96341f5a5b88015d700623c3d0b6f043649aa8a579b54fc3c0a09f942f957a";
 
-export function preflight(device: string, size: number) {
-  ensure(query("hostname") === "mars-rescue", "Unexpected rescue hostname");
+// Run the guard in the same shell as each read, even after an SSH reconnect.
+export function guard(device: string, size: number) {
   ensure(/^\/dev\/disk\/by-id\/nvme-eui\.[a-f0-9]{16}$/.test(device), "Invalid NVMe ID");
-  const resolved = query("readlink", "-e", device);
-  ensure(/^\/dev\/nvme\d+n\d+$/.test(resolved), "Invalid NVMe path");
-  ensure(query("blockdev", "--getsize64", device) === String(size), "Unexpected disk size");
-  const serial = readOutput("lsblk", "-bdno", "SERIAL", device);
-  ensure(
-    createHash("sha256").update(serial).digest("hex") ===
-      "df96341f5a5b88015d700623c3d0b6f043649aa8a579b54fc3c0a09f942f957a",
-    "Unexpected disk serial",
-  );
-  ensure(!query("lsblk", "-nrpo", "MOUNTPOINTS", device), "Mounted NVMe");
-  for (const swap of query("swapon", "--noheadings", "--show=NAME").split(/\s+/)) {
-    ensure(swap !== resolved && !swap.startsWith(resolved + "p"), "Active NVMe swap");
-  }
-  const name = basename(resolved);
-  const partitions = readdirSync("/sys/class/block").filter((node) => node.startsWith(name + "p"));
-  for (const node of [name, ...partitions]) {
-    ensure(!readdirSync(`/sys/class/block/${node}/holders`).length, "Active holder on " + node);
-  }
-  ensure(!readdirSync("/sys/block").some((node) => node.startsWith("md")), "Unexpected md device");
-  return resolved;
+  return command`dev=${device}
+[[ $(hostname) == mars-rescue ]] || { echo "Unexpected rescue hostname" >&2; exit 1; }
+resolved=$(readlink -e "$dev")
+[[ $resolved =~ ^/dev/nvme[0-9]+n[0-9]+$ ]] || { echo "Invalid NVMe path" >&2; exit 1; }
+[[ $(blockdev --getsize64 "$dev") == ${size} ]] || { echo "Unexpected disk size" >&2; exit 1; }
+serial=$(lsblk -bdno SERIAL "$dev" | sha256sum | cut -d' ' -f1)
+[[ $serial == ${serialHash} ]] || { echo "Unexpected disk serial" >&2; exit 1; }
+mounts=$(lsblk -nrpo MOUNTPOINTS "$dev")
+[[ ! $mounts =~ [^[:space:]] ]] || { echo "Mounted NVMe" >&2; exit 1; }
+swap=$(swapon --noheadings --show=NAME)
+while read -r active; do
+  [[ $active != "$resolved" && $active != "$resolved"p* ]] || { echo "Active NVMe swap" >&2; exit 1; }
+done <<< "$swap"
+name=$(basename "$resolved")
+shopt -s nullglob
+for node in "/sys/class/block/$name" "/sys/class/block/$name"p*; do
+  holders=$(ls -A "$node/holders")
+  [[ -z $holders ]] || { echo "Active holder on $node" >&2; exit 1; }
+done
+for md in /sys/block/md*; do echo "Unexpected md device $md" >&2; exit 1; done
+shopt -u nullglob
+`;
 }
 
-export function checkTarget(resolved: string) {
+export async function checkTarget($: Remote, device: string, size: number) {
+  const resolved = await $.run(guard(device, size) + 'echo "$resolved"');
   ensure(
-    query("uname", "-m") === "x86_64" && statSync("/sys/firmware/efi/efivars").isDirectory(),
+    (await $`uname -m && test -d /sys/firmware/efi/efivars`) === "x86_64",
     "Boot rescue USB in x86_64 UEFI mode",
   );
-  console.log(query("lsblk", "-o", "NAME,TYPE,TRAN,SIZE,MODEL,MOUNTPOINTS"));
-  const media = query("findmnt", "-nro", "SOURCE", "/iso");
-  const disks = query("lsblk", "-srnpo", "NAME,TYPE", media)
+  await $.print`lsblk -o NAME,TYPE,TRAN,SIZE,MODEL,MOUNTPOINTS`;
+  const media = await $`findmnt -nro SOURCE /iso`;
+  const disks = (await $`lsblk -srnpo NAME,TYPE ${media}`)
     .split("\n")
     .map((row) => row.split(/\s+/))
     .filter(([, kind]) => kind === "disk");
   ensure(disks.length === 1, "Ambiguous rescue disk");
   const usb = disks[0][0];
-  ensure(usb !== resolved && query("lsblk", "-dnro", "TRAN", usb) === "usb", "Invalid rescue USB");
-  for (const row of query("lsblk", "-dnpo", "NAME,TYPE").split("\n")) {
+  ensure(usb !== resolved && (await $`lsblk -dnro TRAN ${usb}`) === "usb", "Invalid rescue USB");
+  for (const row of (await $`lsblk -dnpo NAME,TYPE`).split("\n")) {
     const [disk, kind] = row.split(/\s+/);
     ensure(kind !== "disk" || disk === resolved || disk === usb, "Unexpected disk " + disk);
   }

@@ -1,34 +1,24 @@
 import type { DiskTask } from "@/backup/commands/disk/disk";
-import raid from "@/backup/commands/disk/scripts/dump-raid.sh";
-import { ensure, transfer } from "../io";
-import { preflight } from "./preflight";
+import { join } from "node:path";
+import { ensure, text } from "../io";
+import { command } from "../remote";
+import { guard } from "./preflight";
 
-export function collect(
-  device: string,
-  size: number,
-  task: DiskTask,
-  args: number[],
-  output?: string,
-) {
-  const resolved = preflight(device, size);
+export const raid = text(
+  join(import.meta.dirname, "../../backup/commands/disk/scripts/dump-raid.sh"),
+);
+
+export function diskCommand(device: string, size: number, task: DiskTask, args: number[]) {
+  const check = guard(device, size);
   switch (task) {
     case "dump-disks":
-      return transfer(
-        [
-          "bash",
-          "-euo",
-          "pipefail",
-          "-c",
-          `lsblk --json --bytes -o NAME,PATH,SIZE,MODEL,SERIAL,TYPE,FSTYPE,UUID,PARTUUID,MOUNTPOINTS |
-jq --arg id "$1" --arg path "$2" '. + {osDevice: $id, osPath: $path}'`,
-          "--",
-          device,
-          resolved,
-        ],
-        output,
+      return (
+        check +
+        `lsblk --json --bytes -o NAME,PATH,SIZE,MODEL,SERIAL,TYPE,FSTYPE,UUID,PARTUUID,MOUNTPOINTS |
+jq --arg id "$dev" --arg path "$resolved" '. + {osDevice: $id, osPath: $path}'`
       );
     case "dump-raid":
-      return transfer(["bash", "-euo", "pipefail", "-c", raid], output);
+      return check + raid;
     case "dump-os": {
       const [offset, length] = args;
       ensure(
@@ -39,27 +29,12 @@ jq --arg id "$1" --arg path "$2" '. + {osDevice: $id, osPath: $path}'`,
           offset + length <= size,
         "Invalid disk range",
       );
-      return transfer(
-        [
-          "bash",
-          "-euo",
-          "pipefail",
-          "-c",
-          'dd if="$1" bs=4M iflag=fullblock,skip_bytes,count_bytes skip="$2" count="$3" status=none | zstd -T2 -3 -c',
-          "--",
-          device,
-          String(offset),
-          String(length),
-        ],
-        output,
+      return (
+        check +
+        command`dd if="$dev" bs=4M iflag=fullblock,skip_bytes,count_bytes skip=${offset} count=${length} status=none | zstd -T2 -3 -c`
       );
     }
     case "hash-os":
-      return transfer(
-        ["bash", "-euo", "pipefail", "-c", `sha256sum < "$1" | cut -d' ' -f1`, "--", device],
-        output,
-      );
-    default:
-      throw new Error("Unknown disk task");
+      return check + `sha256sum < "$dev" | cut -d' ' -f1`;
   }
 }

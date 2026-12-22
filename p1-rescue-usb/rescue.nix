@@ -32,6 +32,6 @@
   services.udisks2.enable = lib.mkForce false;
   environment.systemPackages = with pkgs; [
     mdadm lvm2 gptfdisk smartmontools nvme-cli efibootmgr
-    pciutils ethtool lm_sensors zstd ddrescue jq nodejs_24 e2fsprogs
+    pciutils ethtool lm_sensors zstd ddrescue jq e2fsprogs
   ];
 }

@@ -1,4 +1,4 @@
-import type { Exec } from "hacksh";
+import { getContext } from "hacksh";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ensure, flake, host, keys, osDevice, sshKey, text } from "@/lib/io";
@@ -6,7 +6,8 @@ import { ensure, flake, host, keys, osDevice, sshKey, text } from "@/lib/io";
 const system = "nixosConfigurations.mars.config";
 export const pubKey = (s: string) => s.trim().split(/\s+/).slice(0, 2).join(" ");
 
-async function sops(exec: Exec) {
+async function sops() {
+  const { exec } = getContext();
   if (process.env.SOPS_BIN) return process.env.SOPS_BIN;
   if (
     (await exec("which", ["sops"], { reject: false })).status === "failed" &&
@@ -22,7 +23,8 @@ async function sops(exec: Exec) {
   return "sops";
 }
 
-export async function checkConfig(exec: Exec) {
+export async function checkConfig() {
+  const { exec } = getContext();
   osDevice();
   const evaluate = async (attr: string, format = "--raw") =>
     (
@@ -43,7 +45,7 @@ export async function checkConfig(exec: Exec) {
   ensure(existsSync(key), "Missing production age key");
   const env = { SOPS_AGE_KEY: undefined, SOPS_AGE_KEY_CMD: undefined, SOPS_AGE_KEY_FILE: key };
   const { stdout: decrypted } = await exec(
-    await sops(exec),
+    await sops(),
     ["decrypt", "--output-type", "binary", join(host, "admin.sops.json")],
     { env },
   );
@@ -51,8 +53,12 @@ export async function checkConfig(exec: Exec) {
   ensure(
     decrypted === admin.replace(/\r?\n$/, "") &&
       pubKey(
-        (await exec("ssh-keygen", ["-y", "-f", sshKey], { stdin: "inherit", stderr: "inherit" }))
-          .stdout,
+        (
+          await exec("ssh-keygen", ["-y", "-f", sshKey], {
+            stdin: "inherit",
+            stderr: "inherit",
+          })
+        ).stdout,
       ) === pubKey(admin),
     "SSH administrator key mismatch",
   );

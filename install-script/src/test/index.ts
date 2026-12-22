@@ -9,8 +9,8 @@ const schema = z.object({
 async function run({ args, exec }: CommandContext<typeof schema>) {
   await exec("pnpm", ["test"], {
     cwd: join(import.meta.dirname, "../.."),
-    stdout: "inherit",
-    stderr: "inherit",
+    stdout: "print",
+    stderr: "print",
     env: { ...process.env, MARS_TEST_NIX: args.nix ? "1" : "0" },
   });
 }

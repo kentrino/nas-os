@@ -1,4 +1,4 @@
-import type { Exec } from "hacksh";
+import { getContext } from "hacksh";
 import {
   closeSync,
   copyFileSync,
@@ -22,14 +22,19 @@ import { checkRescue } from "@/check/commands/rescue/rescue";
 
 const recovery = join(keys, "mars-recovery");
 
-async function recoveryKey(exec: Exec) {
+async function recoveryKey() {
+  const { exec } = getContext();
   ensure(
     existsSync(recovery) && existsSync(recovery + ".pub"),
     "Create a separate passphrase-protected key: ssh-keygen -t ed25519 -f " + recovery,
   );
   const pub = pubKey(
-    (await exec("ssh-keygen", ["-y", "-f", recovery], { stdin: "inherit", stderr: "inherit" }))
-      .stdout,
+    (
+      await exec("ssh-keygen", ["-y", "-f", recovery], {
+        stdin: "inherit",
+        stderr: "inherit",
+      })
+    ).stdout,
   );
   ensure(
     pub.startsWith("ssh-ed25519 ") &&
@@ -52,7 +57,8 @@ function confirmErase(ip: string) {
   }
 }
 
-async function deploy(exec: Exec, ip: string, installer: string, pub: string) {
+async function deploy(ip: string, installer: string, pub: string) {
+  const { exec } = getContext();
   const dir = mkdtempSync(join(tmpdir(), "mars-install-"));
   try {
     const lib = join(dir, "var/lib");
@@ -63,7 +69,7 @@ async function deploy(exec: Exec, ip: string, installer: string, pub: string) {
     copyFileSync(join(keys, "sops.key"), target);
     chmodSync(target, 0o600);
     // Revalidate immediately before invoking disko. Never kexec or auto-reboot.
-    await checkRescue(exec, ip);
+    await checkRescue(ip);
     await exec(
       join(installer, "bin/nixos-anywhere"),
       [
@@ -96,16 +102,16 @@ async function deploy(exec: Exec, ip: string, installer: string, pub: string) {
 
 const steps = {
   checkConfig,
-  verifyBackup: async (exec: Exec, live: string, image: string) => {
-    await verifyBackup(exec, live, image);
+  verifyBackup: async (live: string, image: string) => {
+    await verifyBackup(live, image);
   },
   recoveryKey,
   checkRescue,
   confirmErase,
   deploy,
-  build: async (exec: Exec) =>
+  build: async () =>
     (
-      await exec("nix", [
+      await getContext().exec("nix", [
         "build",
         "--no-link",
         "--print-out-paths",
@@ -116,22 +122,21 @@ const steps = {
 };
 
 export async function install(
-  exec: Exec,
   ip: string,
   live: string,
   image: string,
   erase: boolean,
   actions = steps,
 ) {
-  await actions.checkConfig(exec);
-  await actions.verifyBackup(exec, live, image);
-  const pub = await actions.recoveryKey(exec);
-  const installer = await actions.build(exec);
-  await actions.checkRescue(exec, ip);
+  await actions.checkConfig();
+  await actions.verifyBackup(live, image);
+  const pub = await actions.recoveryKey();
+  const installer = await actions.build();
+  await actions.checkRescue(ip);
   if (!erase) {
     console.log("Checks passed. Dry run only.");
     return;
   }
   actions.confirmErase(ip);
-  await actions.deploy(exec, ip, installer, pub);
+  await actions.deploy(ip, installer, pub);
 }

@@ -1,4 +1,4 @@
-import type { Exec } from "hacksh";
+import { getContext } from "hacksh";
 import { inspectStep } from "./log";
 import { ensure } from "@/lib/io";
 
@@ -43,7 +43,8 @@ export function usbIdentity(id: string, roots: Entry[], expected?: string) {
   return { deviceId, connection: matches[0].IORegistryEntryID };
 }
 
-export async function identity(exec: Exec, id: string, expected?: string) {
+export async function identity(id: string, expected?: string) {
+  const { exec } = getContext();
   const { stdout: xml } = await inspectStep("USB 機器情報の取得 (ioreg)", () =>
     exec("/usr/sbin/ioreg", ["-arl", "-c", "IOUSBHostDevice"], { display: false }),
   );

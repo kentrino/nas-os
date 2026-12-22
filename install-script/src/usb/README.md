@@ -2,7 +2,7 @@
 
 # Dedicated mars USB
 
-USB capture requires a rebuilt rescue ISO with Node.js.
+Keep the Mac connected during capture. It controls each chunk over SSH. The image stays on the NAS and the rescue ISO needs no Node.js.
 
 Complete P0, rebuild the [rescue ISO](../../../p1-rescue-usb/README.md) on Linux with this revision and [download it](../download/README.md). On the Mac, run from the repository root.
 
