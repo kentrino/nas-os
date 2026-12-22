@@ -8,13 +8,20 @@
   ];
 
   mars.storage = {
-    enable = false;
+    enable = true;
     readOnly = true;
     volumes = lib.mkIf (config.mars.storage.enable && builtins.pathExists ./storage.local.json)
       (builtins.fromJSON (builtins.readFile ./storage.local.json));
   };
 
   sops.secrets.mars-admin.sopsFile = ./admin.sops.json;
+  sops.secrets.root-password = {
+    sopsFile = ./root-password.sops.json;
+    format = "binary";
+    neededForUsers = true;
+  };
+  users.mutableUsers = false;
+  users.users.root.hashedPasswordFile = config.sops.secrets.root-password.path;
   system.stateVersion = "26.05";
   networking.hostName = "mars";
   time.timeZone = "Asia/Tokyo";
