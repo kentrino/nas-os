@@ -1,16 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { basename, join } from "node:path";
-import { checkManifest, destination, ensure, osDevice, run, text } from "../lib/io";
+import { checkManifest, destination, ensure, osDevice, run, text } from "@/lib/io";
 
 const collectors = ["system", "storage", "shares", "docker", "postgres"];
-const scripts = join(import.meta.dir, "scripts/live");
+const scripts = join(import.meta.dirname, "scripts");
 
 export function livePayload(device: string) {
-  const functions = ["raid", ...collectors].map(name => {
-    const dir = name === "raid" ? join(import.meta.dir, "scripts/disk") : scripts;
+  const functions = ["raid", ...collectors].map((name) => {
+    const dir = name === "raid" ? join(import.meta.dirname, "../disk/scripts") : scripts;
     return `dump_${name}() {\n${text(join(dir, "dump-" + name + ".sh"))}\n}\nexport -f dump_${name}`;
   });
-  return [`export OS_DEVICE=${device}`, ...functions, text(join(scripts, "collect-live.sh"))].join("\n");
+  return [`export OS_DEVICE=${device}`, ...functions, text(join(scripts, "collect-live.sh"))].join(
+    "\n",
+  );
 }
 
 export function archiveEntry(dir: string, name: string) {
@@ -21,7 +23,7 @@ export async function checkLive(dir: string) {
   await checkManifest(dir, ["settings.tar.zst"]);
   const status = archiveEntry(dir, "status.txt");
   console.log(status.trimEnd());
-  ensure(status === collectors.map(name => name + " OK\n").join(""), "Incomplete Phase 0 backup");
+  ensure(status === collectors.map((name) => name + " OK\n").join(""), "Incomplete Phase 0 backup");
 }
 
 export async function backupLive() {
@@ -30,8 +32,10 @@ export async function backupLive() {
   const stamp = basename(dir);
   const remote = "/volume2/mars-backup-" + stamp;
   console.log("NAS:", remote);
-  run(["ssh", "-tt", "mars", `sudo /bin/bash -c "$(printf %s ${encoded} | base64 -d)" -- ${stamp}`],
-    { interactive: true });
+  run(
+    ["ssh", "-tt", "mars", `sudo /bin/bash -c "$(printf %s ${encoded} | base64 -d)" -- ${stamp}`],
+    { interactive: true },
+  );
   for (const name of ["settings.tar.zst", "SHA256SUMS", "failed"]) {
     run(["ssh", "-T", "mars", "cat " + remote + "/" + name], { output: join(dir, name) });
   }

@@ -1,0 +1,58 @@
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { ensure, keys, manifest, root, run } from "@/lib/io";
+
+export async function build() {
+  const dir = join(root, "p1-rescue-usb");
+  const work = mkdtempSync(join(dir, ".build-"));
+  const key = join(work, "rescue.key");
+  const src = join(work, "src");
+  try {
+    mkdirSync(src);
+    for (const name of ["flake.nix", "flake.lock", "rescue.nix"]) {
+      copyFileSync(join(dir, name), join(src, name));
+    }
+    if (process.env.RESCUE_AGE_KEY) {
+      writeFileSync(key, process.env.RESCUE_AGE_KEY.trim() + "\n", { mode: 0o600 });
+      delete process.env.RESCUE_AGE_KEY;
+    } else {
+      copyFileSync(join(keys, "rescue.key"), key);
+    }
+    const pub = join(src, "rescue.pub");
+    run(["sops", "decrypt", "--output-type", "binary", join(dir, "rescue.sops.json")], {
+      env: { ...process.env, SOPS_AGE_KEY_FILE: key },
+      output: pub,
+    });
+    run(["ssh-keygen", "-lf", pub]);
+    const recipient = run(["age-keygen", "-y", key]).trim();
+    const result = join(work, "result");
+    run(
+      [
+        "nix",
+        "build",
+        "--out-link",
+        result,
+        "--no-update-lock-file",
+        `path:${src}#nixosConfigurations.rescue.config.system.build.isoImage`,
+      ],
+      { interactive: true },
+    );
+    const folder = join(result, "iso");
+    const images = readdirSync(folder).filter((file) => file.endsWith(".iso"));
+    ensure(images.length === 1, "Expected one rescue ISO");
+    const name = "mars-rescue.iso.age";
+    run(["age", "-r", recipient, "-o", join(work, name), join(folder, images[0])]);
+    writeFileSync(join(work, "SHA256SUMS"), await manifest(work, [name]));
+    for (const file of [name, "SHA256SUMS"]) renameSync(join(work, file), join(dir, file));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}

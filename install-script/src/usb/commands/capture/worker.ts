@@ -1,8 +1,8 @@
 // Bundled on the Mac and run from tmpfs on mars-rescue, without npm access.
 import { lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { capture, initialize } from "../backup/disk";
-import { ensure, run } from "../lib/io";
+import { capture, initialize } from "@/backup/commands/disk/disk";
+import { ensure, run } from "@/lib/io";
 
 const [base, device, name, mode, bytes, encoded] = process.argv.slice(2);
 const diskSize = Number(bytes);
@@ -19,6 +19,7 @@ for (const entry of readdirSync(dir)) {
 initialize(dir, device, mode === "resume");
 await capture(dir, device, diskSize, 2 ** 30, (task, output, ...args) => {
   run(["bash", "-seu", "--", String(diskSize), device, ...args.map(String)], {
-    input: scripts.preflight + "\n" + scripts[task], output,
+    input: scripts.preflight + "\n" + scripts[task],
+    output,
   });
 });

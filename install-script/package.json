@@ -1,0 +1,23 @@
+{
+  "name": "@ugreen/mars",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vp test run",
+    "typecheck": "tsc --noEmit",
+    "lint": "vp lint --deny-warnings src vite.config.ts",
+    "fmt": "vp fmt \"src/**/*.ts\" vite.config.ts",
+    "fmt:check": "vp fmt --check \"src/**/*.ts\" vite.config.ts"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "hacksh": "0.34.0",
+    "tsx": "4.23.16",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5.9.3",
+    "vite-plus": "1.11.1"
+  }
+}

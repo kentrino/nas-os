@@ -1,8 +1,6 @@
-#!/usr/bin/env bun
-import { runMain } from "hacksh@0.34.0";
-import { main } from "../mars";
-
+#!/usr/bin/env node
+import process from "node:process";
 // Preserve the existing ~/backup-all.sh shortcut.
-process.umask(0o077);
-const [mode = "live", ...args] = Bun.argv.slice(2);
-await runMain(main, { argv: ["backup", mode === "offline" ? "disk" : mode, ...args] });
+const [mode = "live", ...args] = process.argv.slice(2);
+process.argv.splice(2, Infinity, "backup", mode === "offline" ? "disk" : mode, ...args);
+await import("../mars.ts");

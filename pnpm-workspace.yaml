@@ -1,0 +1,4 @@
+packages:
+  - install-script
+onlyBuiltDependencies:
+  - esbuild
