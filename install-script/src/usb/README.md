@@ -2,21 +2,25 @@
 
 # Dedicated mars USB
 
+USB capture requires a rebuilt rescue ISO with Node.js.
+
 Complete P0, rebuild the [rescue ISO](../../../p1-rescue-usb/README.md) on Linux with this revision and [download it](../download/README.md). On the Mac, run from the repository root.
 
 ```sh
+pnpm install --frozen-lockfile
 brew install xorriso e2fsprogs
 mars=./install-script/src/mars.ts
 "$mars" usb inspect
-"$mars" usb prepare diskN
+device=usb-XXXXXXXX
+"$mars" usb prepare "$device"
 ```
 
-Replace diskN with the inspected physical identifier after checking the model and capacity. Preparation expects a single external APFS volume at /Volumes/Pleiades, 512-byte sectors and at least 150 GiB. The default is a dry run.
+Check model and capacity. Replace `usb-XXXXXXXX` with the displayed `deviceId` (USB serial prefixed with `usb-`). Missing or duplicate serials stop preparation. For verification and ejection, replace diskN with the current `id`. Preparation expects a single external APFS volume at /Volumes/Pleiades, 512-byte sectors and at least 150 GiB. The default is a dry run.
 
 **The next --erase command destroys all data on the selected disk.** Save anything needed elsewhere first. Enter the confirmation at the terminal and allow sudo. Keep all devices connected until verification completes.
 
 ```sh
-"$mars" usb prepare diskN --erase
+"$mars" usb prepare "$device" --erase
 "$mars" usb verify diskN
 diskutil eject diskN
 ```

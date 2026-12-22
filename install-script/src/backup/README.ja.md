@@ -8,7 +8,7 @@
 
 ## 実行方法
 
-Mac に Bun、SSH、zstd、tar を用意し、`ssh mars` で UGOS に接続できることを確認する。このディレクトリで `../mars.ts backup live` を実行し、mars の sudo パスワードを入力する。設定を変更する前に実行する。
+Mac に Node.js 24 と pnpm、SSH、zstd、tar を用意し、`ssh mars` で UGOS に接続できることを確認する。このディレクトリで `../mars.ts backup live` を実行し、mars の sudo パスワードを入力する。設定を変更する前に実行する。
 
 NVMe は `../../../nixos/hosts/mars/os-device.local` の by-id、容量、シリアルで照合する。HDD 4 台を接続した状態で実行する。アーカイブ内の `raid.txt` が Phase 4 の照合元になる。旧形式のアーカイブは取り直す。Mac と NAS のコピーは圧縮のみで、追加の暗号化は行わない。
 
@@ -44,7 +44,7 @@ Pleiades を使う場合は [専用 USB の作成と直接バックアップ](..
 
 ## Mac から実行する
 
-Bun、SSH、zstd、shasum、`~/.ssh/mars` を用意する。圧縮イメージには秘密情報が含まれるので、Mac の保存先に 125 GiB の空きを確保する。このディレクトリで IP を実際の値に置き換えて実行する。
+Node.js 24 と pnpm、SSH、zstd、shasum、`~/.ssh/mars` を用意する。圧縮イメージには秘密情報が含まれるので、Mac の保存先に 125 GiB の空きを確保する。このディレクトリで IP を実際の値に置き換えて実行する。
 
 ```sh
 ../mars.ts backup disk 192.168.0.191

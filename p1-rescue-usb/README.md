@@ -26,7 +26,7 @@ sops encrypt --age "$(age-keygen -y "$SOPS_AGE_KEY_FILE")" --input-type binary -
 
 1. Check the GitHub remote and register the secret once with `gh secret set RESCUE_AGE_KEY < ../secrets/rescue.key`.
 2. Run **Actions → Build mars rescue ISO → Run workflow** on a trusted branch containing this directory and the [workflow](../.github/workflows/rescue.yml).
-3. Use [Phase 2](../install-script/src/download/README.md) within one day. Alternatively, extract the artifact here and run the commands below. For a local build, use `../install-script/src/mars.ts build` on a trusted x86_64 Linux Nix builder with Bun, age, sops, ssh-keygen and shasum, then run the same commands.
+3. Use [Phase 2](../install-script/src/download/README.md) within one day. Alternatively, extract the artifact here and run the commands below. For a local build, use `../install-script/src/mars.ts build` on a trusted x86_64 Linux Nix builder with Node.js 24 and pnpm, age, sops, ssh-keygen and shasum, then run the same commands.
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&

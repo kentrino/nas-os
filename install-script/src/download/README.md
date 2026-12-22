@@ -4,7 +4,7 @@
 
 For Pleiades, follow the [dedicated USB and direct capture instructions](../usb/README.md). Flashing with Etcher destroys the backup partition.
 
-Check that the latest `mars-rescue` artifact came from a trusted build. Install Bun, authenticate GitHub CLI and prepare age, shasum and the [rescue key](../../../docs/keys.md). From the repository root run the following command.
+Check that the latest `mars-rescue` artifact came from a trusted build. Install Node.js 24 and pnpm, authenticate GitHub CLI and prepare age, shasum and the [rescue key](../../../docs/keys.md). From the repository root run the following command.
 
 ```sh
 ./install-script/src/mars.ts download

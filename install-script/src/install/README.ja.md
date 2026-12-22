@@ -17,7 +17,7 @@
 
 ## Mac での確認
 
-このディレクトリで Bun、Nix（flakes 有効）、SOPS、SSH、zstd、tar を使う。必要に応じて `SOPS_BIN` に実行ファイルを指定する。
+このディレクトリで Node.js 24 と pnpm、Nix（flakes 有効）、SOPS、SSH、zstd、tar を使う。必要に応じて `SOPS_BIN` に実行ファイルを指定する。
 
 ```sh
 ../mars.ts check config

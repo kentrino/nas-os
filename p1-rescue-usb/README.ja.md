@@ -39,7 +39,7 @@ shasum -a 256 -c SHA256SUMS &&
 
 ### ローカルでビルドする場合
 
-信頼できる x86_64 Linux の Nix ビルダーと Bun、age、sops、ssh-keygen、shasum を用意し、このディレクトリで `../install-script/src/mars.ts build` を実行する。上と同じ手順で復号する。
+信頼できる x86_64 Linux の Nix ビルダーと Node.js 24 と pnpm、age、sops、ssh-keygen、shasum を用意し、このディレクトリで `../install-script/src/mars.ts build` を実行する。上と同じ手順で復号する。
 
 ## USB から起動して SSH 接続する
 

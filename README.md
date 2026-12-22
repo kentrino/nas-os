@@ -4,7 +4,7 @@
 
 For Pleiades, follow the [dedicated USB and direct capture instructions](install-script/src/usb/README.md). Flashing with Etcher destroys the backup partition.
 
-Install Bun and run `./install-script/src/mars.ts --help` from the repository root. Check each phase's prerequisites and the [key setup](docs/keys.md).
+Use Node.js 24.2+ and pnpm 10.33.2. From the repository root run `pnpm install --frozen-lockfile`, then `pnpm mars --help`. Check each phase's prerequisites and the [key setup](docs/keys.md).
 
 | Phase | Command | Purpose |
 |---|---|---|
@@ -24,3 +24,10 @@ These checks run without connecting to the NAS. The last command reads the actua
 ./install-script/src/mars.ts check config
 ./install-script/src/mars.ts backup verify PHASE0_DIR PHASE3_DIR
 ```
+
+
+## Development
+
+The pnpm workspace contains `@ugreen/mars` in `install-script`. TypeScript imports starting with `@/` resolve to `install-script/src/`.
+Run `pnpm check` for Vite+ lint, formatting checks, type checking and Vitest. Use `pnpm lint`, `pnpm fmt:check`, `pnpm typecheck` or `pnpm test` individually. Run `pnpm fmt` to format sources.
+Use `pnpm mars test --nix` to include Nix configuration tests.

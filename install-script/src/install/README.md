@@ -17,7 +17,7 @@ Review the configuration and recovery options here. The checks never start the i
 
 ## Checks from the Mac
 
-Run in this directory with Bun, Nix flakes, SOPS, SSH, zstd and tar. Set `SOPS_BIN` to the SOPS executable if necessary.
+Run in this directory with Node.js 24 and pnpm, Nix flakes, SOPS, SSH, zstd and tar. Set `SOPS_BIN` to the SOPS executable if necessary.
 
 ```sh
 ../mars.ts check config

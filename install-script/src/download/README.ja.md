@@ -4,7 +4,7 @@
 
 Pleiades を使う場合は [専用 USB の作成と直接バックアップ](../usb/README.ja.md) に従う。Etcher で書き込むと Backup 領域も消える。
 
-Bun、GitHub CLI（認証済み）、age、shasum と [レスキュー鍵](../../../docs/keys.md) を用意し、リポジトリ直下で実行する。
+Node.js 24 と pnpm、GitHub CLI（認証済み）、age、shasum と [レスキュー鍵](../../../docs/keys.md) を用意し、リポジトリ直下で実行する。
 
 ```sh
 ./install-script/src/mars.ts download

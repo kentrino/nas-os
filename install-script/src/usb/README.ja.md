@@ -4,24 +4,28 @@
 
 P0 を済ませてから、この変更を含む [P1](../../../p1-rescue-usb/README.ja.md) を Linux でビルドし、[P2](../download/README.ja.md) で復号する。従来の ISO は使えない。以下はリポジトリ直下の Mac で実行する。
 
+USB からの直接バックアップには Node.js を含む新しいレスキュー ISO が必要。旧 ISO は作り直す。
+
 ## 準備
 
 ```sh
+pnpm install --frozen-lockfile
 brew install xorriso e2fsprogs
 mars=./install-script/src/mars.ts
 "$mars" usb inspect
 ```
 
-表示された物理ディスクの識別子、機種、容量を確認する。以下の diskN は実際の値に置き換える。対象は /Volumes/Pleiades の単独 APFS ボリュームを持つ外付け USB ディスク。準備には 512 バイトの論理セクターと 150 GiB 以上の容量が必要。既定では ISO を一時展開して検査するだけ。
+機種・容量を確認し、下の `usb-XXXXXXXX` を表示された `deviceId`（USB シリアル番号に `usb-` を付けたもの）に置き換える。シリアル番号が取得できない場合や重複する場合は停止する。検証・取り出し用の diskN は現在の `id` に置き換える。対象は /Volumes/Pleiades の単独 APFS ボリュームを持つ外付け USB ディスク。準備には 512 バイトの論理セクターと 150 GiB 以上の容量が必要。既定では ISO を一時展開して検査するだけ。
 
 ```sh
-"$mars" usb prepare diskN
+device=usb-XXXXXXXX
+"$mars" usb prepare "$device"
 ```
 
 **次の --erase は対象ディスクの全パーティションと全データを消去する。** 必要なデータを別媒体に退避してから実行する。端末で確認文を入力し、sudo を許可する。初期化中はディスクを抜き差ししない。
 
 ```sh
-"$mars" usb prepare diskN --erase
+"$mars" usb prepare "$device" --erase
 "$mars" usb verify diskN
 diskutil eject diskN
 ```

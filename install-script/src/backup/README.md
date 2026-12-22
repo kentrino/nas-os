@@ -4,7 +4,7 @@
 
 # Phase 0 — Back up the running UGOS system
 
-Run this on the Mac before changing settings or shutting down UGOS. Check that `ssh mars` connects to UGOS and that Bun, zstd and tar are installed. From this directory, run the command below and enter the NAS sudo password when prompted.
+Run this on the Mac before changing settings or shutting down UGOS. Check that `ssh mars` connects to UGOS and that Node.js 24 and pnpm, zstd and tar are installed. From this directory, run the command below and enter the NAS sudo password when prompted.
 
 ```sh
 ../mars.ts backup live
@@ -42,7 +42,7 @@ Use the [Phase 2 USB](../download/README.md) and complete the [Phase 1 SSH check
 
 ## Run on the Mac
 
-Install Bun and zstd and have SSH, shasum and `~/.ssh/mars` available. Allow 125 GiB on the Mac. The image is compressed and contains sensitive data. From this directory replace the example IP with the rescue address.
+Install Node.js 24 and pnpm and zstd and have SSH, shasum and `~/.ssh/mars` available. Allow 125 GiB on the Mac. The image is compressed and contains sensitive data. From this directory replace the example IP with the rescue address.
 
 ```sh
 ../mars.ts backup disk 192.168.0.191

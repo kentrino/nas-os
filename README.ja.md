@@ -4,7 +4,7 @@
 
 Pleiades を使う場合は [専用 USB の作成と直接バックアップ](install-script/src/usb/README.ja.md) に従う。Etcher で書き込むと Backup 領域も消える。
 
-Bun を用意し、リポジトリ直下で `./install-script/src/mars.ts --help` を実行する。各フェーズの前提条件と[鍵の構成](docs/keys.md)を確認する。
+Node.js 24.2 以上と pnpm 10.33.2 を用意し、リポジトリ直下で `pnpm install --frozen-lockfile`、`pnpm mars --help` の順に実行する。各フェーズの前提条件と[鍵の構成](docs/keys.md)を確認する。
 
 | 手順 | コマンド | 動作 |
 |---|---|---|
@@ -24,3 +24,10 @@ Bun を用意し、リポジトリ直下で `./install-script/src/mars.ts --help
 ./install-script/src/mars.ts check config
 ./install-script/src/mars.ts backup verify PHASE0_DIR PHASE3_DIR
 ```
+
+
+## 開発
+
+`install-script` は pnpm ワークスペースの `@ugreen/mars`。TypeScript の `@/` は `install-script/src/` を指す。
+`pnpm check` で Vite+ の lint・整形チェック、型チェック、Vitest を実行する。個別には `pnpm lint`、`pnpm fmt:check`、`pnpm typecheck`、`pnpm test` を使う。`pnpm fmt` で整形する。
+Nix 構成の検証も行う場合は `pnpm mars test --nix` を実行する。
