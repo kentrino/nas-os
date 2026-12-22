@@ -75,18 +75,20 @@ in {
       systemd.services.mars-storage = {
         description = "Verify and assemble the two existing mars mirrors (${mode})";
         after = [ "systemd-udev-trigger.service" "systemd-modules-load.service" ];
-        path = [ pkgs.coreutils pkgs.gawk pkgs.jq pkgs.mdadm pkgs.lvm2 pkgs.util-linux pkgs.systemd ];
+        path = [ pkgs.coreutils pkgs.gawk pkgs.jq pkgs.mdadm pkgs.lvm2 pkgs.util-linux pkgs.systemd pkgs.python3 ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
-          ExecStart = "${pkgs.bash}/bin/bash ${./activate.sh} ${manifest} ${mode}";
+          RuntimeDirectory = "mars-storage";
+          RuntimeDirectoryMode = "0700";
+          ExecStart = "${pkgs.bash}/bin/bash ${./activate.sh} ${manifest} ${mode} ${./readonly-header.py}";
         };
       };
       systemd.mounts = map (name: {
-        what = "/dev/mapper/${volumes.${name}.mapper}";
+        what = if cfg.readOnly then "/dev/mapper/mars-ro-${name}" else "/dev/mapper/${volumes.${name}.mapper}";
         where = "/${name}";
         type = "ext4";
-        options = "nofail,${if cfg.readOnly then "ro,noload" else "rw"}";
+        options = "nofail,${if cfg.readOnly then "ro,noload,nodev,nosuid,noexec" else "rw"}";
         wantedBy = [ "multi-user.target" ];
         requires = [ "mars-storage.service" ];
         after = [ "mars-storage.service" ];
