@@ -28,8 +28,6 @@ gh secret set RESCUE_AGE_KEY < secrets/rescue.key
 
 SOPS の環境変数 `SOPS_AGE_KEY` は秘密鍵の内容を受け取る。ローカルでファイルを指定する場合は、コマンドごとに `SOPS_AGE_KEY_FILE="$PWD/secrets/sops.key"` を設定する。
 
-## 本番の緊急 SSH 鍵
+## 本番の SSH アクセス
 
-[Phase 4](../install-script/src/install/README.ja.md) の導入前に、Mac で `ssh-keygen -t ed25519 -f secrets/mars-recovery` を実行してパスフレーズを設定する。既存ファイルを上書きしない。秘密鍵を Git、Nix ストア、NAS に入れない。インストール時に公開鍵だけを `/var/lib/mars-recovery/authorized_keys` に配置する。
-
-SOPS の復号は専用の systemd サービスで実行する。緊急鍵は SOPS から独立した root ログイン用なので、安全に保管し、失効時は NAS の登録も削除する。
+本番の root ログインには SOPS が復号した管理用公開鍵のみを使う。復号できない場合はレスキュー USB から起動し、内蔵ディスクの `/var/lib/sops-nix/key.txt` を確認する。

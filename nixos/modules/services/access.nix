@@ -1,6 +1,5 @@
 { lib, ... }:
 {
-  # Keep secret decryption out of system activation so SSH recovery can start.
   sops.useSystemdActivation = true;
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
   sops.age.sshKeyPaths = [];
@@ -15,7 +14,6 @@
     openFirewall = true;
     authorizedKeysFiles = lib.mkForce [
       "/run/secrets/mars-admin"
-      "/var/lib/mars-recovery/authorized_keys"
     ];
     settings = {
       AllowUsers = [ "root" ];

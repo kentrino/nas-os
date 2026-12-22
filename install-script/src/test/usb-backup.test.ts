@@ -55,14 +55,12 @@ test("USB verification runs on the mounted host and rejects unsafe or inconsiste
     await expect(verify()).rejects.toThrow();
   }));
 
-test("USB verification and installation use explicit flags and never imply erase", async () => {
+test("USB backup arguments belong only to standalone verification", async () => {
   const { verifyCommand } = await import("@/backup/commands/verify");
   const { installCommand } = await import("@/install");
   const pair = ["backup/live", "nvme-20261222T071836Z"];
   const ip = "192.168.0.193";
   expect((await parseArgs(verifyCommand, [...pair, "--usb-ip", ip])).args.usbIp).toBe(ip);
-  expect((await parseArgs(installCommand, [ip, ...pair, "--usb"])).args).toMatchObject({
-    usb: true,
-    eraseNvme: false,
-  });
+  await expect(parseArgs(installCommand, [ip, ...pair])).rejects.toThrow();
+  await expect(parseArgs(installCommand, [ip, "--usb"])).rejects.toThrow();
 });

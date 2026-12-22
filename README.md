@@ -12,7 +12,7 @@ Use Node.js 24.2+ and pnpm 10.33.2. From the repository root run `pnpm install -
 | [P1](p1-rescue-usb/README.md) | `./install-script/src/mars.ts build` | Build and encrypt the rescue ISO on Linux |
 | [P2](install-script/src/download/README.md) | `./install-script/src/mars.ts download` | Download and decrypt the GitHub Actions artifact |
 | [P3](install-script/src/backup/README.md#disk) | `./install-script/src/mars.ts backup disk IP [INCOMPLETE_DIR]` | Capture or resume the offline NVMe image and verify through Level 2 |
-| [P4](install-script/src/install/README.md) | `./install-script/src/mars.ts install IP PHASE0_DIR PHASE3_DIR` | Run pre-install checks (no erase by default) |
+| [P4](install-script/src/install/README.md) | `./install-script/src/mars.ts install IP` | Run pre-install checks (no erase by default) |
 | [P5](install-script/src/storage/README.md) | `./install-script/src/mars.ts storage PHASE0_DIR PHASE3_DIR` | Generate RAID inventory without enabling storage |
 
 **Installing in P4 erases UGOS and all data on the internal NVMe.** Verify P0 and P3, disconnect the HDDs and follow the P4 instructions.

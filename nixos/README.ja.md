@@ -10,7 +10,7 @@
 | `hosts/mars/disk.nix` | 検証済み by-id で指定する内蔵 NVMe のみ |
 | `hosts/mars/admin.sops.json` | 暗号化済み SSH 管理者公開鍵 |
 | `modules/networking/` | 有線 DHCP とファイアウォール |
-| `modules/services/access.nix` | SSH、SOPS、緊急ログイン |
+| `modules/services/access.nix` | SSH、SOPS |
 | `modules/storage/` | 既存ミラーの組み立てとマウント |
 
 `hosts/mars/os-device.local` は信頼できる Mac から復元する。`hosts/mars/storage.local.json` は Phase 5 で検証済みバックアップから生成する。どちらも Git 管理外だが Nix から見えるため、秘密鍵は flake の外に保管する。[鍵の管理](../docs/keys.md) を参照。

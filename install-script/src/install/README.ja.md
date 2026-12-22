@@ -26,7 +26,7 @@
 
 構成の評価と Mac の鍵の照合、模擬テストを行う。Linux のビルドや実機の起動テストは別途必要。
 
-## 準備と緊急 SSH 鍵
+## バックアップの確認
 
 [Phase 0](../backup/README.ja.md#live) の設定退避と [Phase 3](../backup/README.ja.md#disk) の Level 2 検証を完了する。共有データは別途保全する。以下のディレクトリ名と IP は実際の値に置き換える。
 
@@ -36,7 +36,7 @@ image=../../../backup/nvme-YYYYMMDDTHHMMSSZ
 ../mars.ts backup verify "$live" "$image"
 ```
 
-Mac に P3 を複製しない場合は、レスキュー起動中に以下を実行する。P0 は Mac で検査し、RAID 照合とイメージ検証は NAS 上で行う。下のインストール手順では `image` に同じ取得名を指定し、`install` に `--usb` を追加する。USB が唯一の復元用コピーになる。
+Mac に P3 を複製しない場合は、レスキュー起動中に以下を実行する。P0 は Mac で検査し、RAID 照合とイメージ検証は NAS 上で行う。USB が唯一の復元用コピーになる。
 
 ```sh
 ip=192.168.0.191
@@ -46,12 +46,6 @@ image=nvme-YYYYMMDDTHHMMSSZ
 
 両バックアップのハッシュ、全収集項目の成功、NVMe の識別・展開サイズ・元ディスクの SHA-256 を確認する。RAID1 は 2 組のアレイ UUID、4 台のメンバー UUID、ペア、パーティション容量、役割 0/1 を照合する。イベント数は別途確認する。旧形式のバックアップは取り直す。
 
-初回だけ、パスフレーズを設定して通常の鍵と異なる緊急鍵を作り、別媒体にも安全に保管する。既存の鍵は上書きしない。
-
-```sh
-ssh-keygen -t ed25519 -f ../../../secrets/mars-recovery
-```
-
 ## インストール前チェック
 
 NAS を停止し、ベイ位置を記録して HDD 4 台と他のストレージを外す。内蔵 NVMe とレスキュー USB だけで UEFI 起動し、[Phase 1](../../../p1-rescue-usb/README.ja.md) の手順でホスト鍵を確認する。
@@ -59,19 +53,19 @@ NAS を停止し、ベイ位置を記録して HDD 4 台と他のストレージ
 ```sh
 ip=192.168.0.191
 ../mars.ts check rescue "$ip"
-../mars.ts install "$ip" "$live" "$image"
+../mars.ts install "$ip"
 ```
 
-既定は検査のみ。構成、両バックアップ、緊急鍵、USB 起動元と UEFI、NVMe の識別・使用状態、他ディスクの有無を確認する。検査が失敗したら停止する。
+`install` はバックアップを再検証しない。既定は検査のみ。構成、USB 起動元と UEFI、NVMe の識別・使用状態、他ディスクの有無を確認する。検査が失敗したら停止する。
 
 **次の操作で UGOS は消える。** 導入時に限り上記コマンド末尾に `--erase-nvme` を追加し、端末で `ERASE MARS NVME` と入力する。確認後に接続先を再検査する。直接 disko や nixos-anywhere を起動すると検査を迂回する。自動再起動はしない。
 
-本番用 age 鍵と緊急用 SSH 公開鍵は一時ディレクトリから `--extra-files` で配置する。SSH 秘密鍵は Mac に残す。インストール後は HDD を外したまま USB を抜いて内蔵ディスクを起動し、コンソールで新しいホスト鍵を照合する。SSH が起動していれば SOPS が失敗しても次の鍵で入れる。
+本番用 age 鍵を `--extra-files` で配置する。管理用 SSH 秘密鍵は Mac に残す。導入後は HDD を外したまま USB を抜いて内蔵ディスクから起動し、コンソールのホスト鍵指紋と照合して接続する。
 
 ```sh
-ssh -i ../../../secrets/mars-recovery -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
+ssh -i ~/.ssh/mars -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
 ```
 
-SSH 自体が起動しない場合はレスキュー USB から再起動し、本番の `/var/lib/sops-nix/key.txt` を確認する。通常鍵と緊急鍵の接続、マウント、再起動を検証してから HDD の移行に進む。緊急鍵の失効には NAS 上の `/var/lib/mars-recovery/authorized_keys` も更新する。
+SOPS の復号失敗などでログインできない場合はレスキュー USB から起動し、内蔵ディスクの `/var/lib/sops-nix/key.txt` を確認する。SSH 接続、マウント、再起動を検証してから HDD の移行に進む。
 
 インストール時は [本番 flake](../../../nixos/README.ja.md) でストレージを無効にする。NVMe 起動を確認してから [Phase 5](../storage/README.ja.md) に進む。

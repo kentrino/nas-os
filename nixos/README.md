@@ -10,7 +10,7 @@ This flake is the long-lived configuration. Use [Phase 4](../install-script/src/
 | `hosts/mars/disk.nix` | Only the internal NVMe, identified by its verified by-id path |
 | `hosts/mars/admin.sops.json` | Encrypted administrator public key |
 | `modules/networking/` | Wired DHCP and firewall |
-| `modules/services/access.nix` | SSH, SOPS and independent recovery access |
+| `modules/services/access.nix` | SSH and SOPS |
 | `modules/storage/` | Assembly and mounting of existing mirrors |
 
 Restore `hosts/mars/os-device.local` from the trusted Mac. The optional `hosts/mars/storage.local.json` is generated from verified backups in Phase 5. Both are Git-ignored identifiers, visible to Nix. Never put private keys under this flake. See [key management](../docs/keys.md).

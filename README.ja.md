@@ -12,7 +12,7 @@ Node.js 24.2 以上と pnpm 10.33.2 を用意し、リポジトリ直下で `pnp
 | [P1](p1-rescue-usb/README.ja.md) | `./install-script/src/mars.ts build` | Linux でレスキュー ISO をビルドして暗号化 |
 | [P2](install-script/src/download/README.ja.md) | `./install-script/src/mars.ts download` | GitHub Actions から ISO を取得して復号 |
 | [P3](install-script/src/backup/README.ja.md#disk) | `./install-script/src/mars.ts backup disk IP [INCOMPLETE_DIR]` | USB 起動後に NVMe を取得・再開し、Level 2 まで検証 |
-| [P4](install-script/src/install/README.ja.md) | `./install-script/src/mars.ts install IP PHASE0_DIR PHASE3_DIR` | インストール前の検査（既定では消去しない） |
+| [P4](install-script/src/install/README.ja.md) | `./install-script/src/mars.ts install IP` | インストール前の検査（既定では消去しない） |
 | [P5](install-script/src/storage/README.ja.md) | `./install-script/src/mars.ts storage PHASE0_DIR PHASE3_DIR` | RAID の識別情報を生成（有効化は別途） |
 
 **P4 で実際にインストールすると UGOS と内蔵 NVMe の全データが消える。** P0 と P3 を照合し、HDD を取り外してから P4 の手順に従う。

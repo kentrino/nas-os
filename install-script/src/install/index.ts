@@ -1,23 +1,28 @@
 import { defineCommand, type CommandContext } from "hacksh";
 import { z } from "zod";
-import { install } from "./install";
-import { ip, live, image } from "@/lib/args";
+import { confirmErase, install } from "./install";
+import { ip } from "@/lib/args";
 
 const schema = z.object({
-  positionals: z.tuple([ip, live, image]),
-  usb: z
+  positionals: z.tuple([ip]),
+  debugConfirm: z
     .boolean()
     .default(false)
-    .meta({ env: false, description: "指定した接続先の USB 上で P3 名を検証" }),
+    .meta({ env: false, description: "確認文の入力だけをテスト（接続・消去なし）" }),
   eraseNvme: z
     .boolean()
     .default(false)
     .meta({ env: false, description: "内蔵 NVMe を消去して導入する（端末で再確認）" }),
 });
 
-async function run({ args }: CommandContext<typeof schema>) {
-  const [host, settings, image] = args.positionals;
-  await install(host, settings, args.usb ? { usb: image } : image, args.eraseNvme);
+async function run({ args, prompt, output }: CommandContext<typeof schema>) {
+  if (args.debugConfirm) {
+    if (args.eraseNvme) throw new Error("--debug-confirm と --erase-nvme は併用できません");
+    await confirmErase(prompt, args.positionals[0], true);
+    output.println("確認文が完全一致しました。入力テストのみで、NAS には接続していません。");
+    return;
+  }
+  await install(args.positionals[0], args.eraseNvme ? prompt : undefined);
 }
 
 export const installCommand = defineCommand({

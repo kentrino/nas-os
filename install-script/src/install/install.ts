@@ -1,71 +1,46 @@
-import { verifyUsb } from "@/backup/commands/verify/usb";
-import { getContext } from "hacksh";
-import {
-  closeSync,
-  copyFileSync,
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  openSync,
-  readSync,
-  rmSync,
-  writeFileSync,
-  writeSync,
-} from "node:fs";
+import { getContext, type Prompter } from "hacksh";
+import { copyFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensure, flake, keys, sshKey, text } from "@/lib/io";
-import { verifyBackup } from "@/backup/commands/verify/verify";
+import { flake, keys, sshKey } from "@/lib/io";
 
-import { checkConfig, pubKey } from "@/check/commands/config/config";
+import { checkConfig } from "@/check/commands/config/config";
 import { checkRescue } from "@/check/commands/rescue/rescue";
 
-const recovery = join(keys, "mars-recovery");
-
-async function recoveryKey() {
-  const { exec } = getContext();
-  ensure(
-    existsSync(recovery) && existsSync(recovery + ".pub"),
-    "Create a separate passphrase-protected key: ssh-keygen -t ed25519 -f " + recovery,
-  );
-  const pub = pubKey(
-    (
-      await exec("ssh-keygen", ["-y", "-f", recovery], {
-        stdin: "inherit",
-        stderr: "inherit",
-      })
-    ).stdout,
-  );
-  ensure(
-    pub.startsWith("ssh-ed25519 ") &&
-      pub === pubKey(text(recovery + ".pub")) &&
-      pub !== pubKey(text(sshKey + ".pub")),
-    "An independent matching recovery key is required",
-  );
-  return pub;
+function describeChar(char: string | undefined) {
+  if (char === undefined) return "入力末尾";
+  const code = char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
+  const label = char === " " ? "半角スペース" : /^[!-~]$/.test(char) ? char : "文字";
+  return `${label} (U+${code})`;
 }
 
-function confirmErase(ip: string) {
-  const tty = openSync("/dev/tty", "r+");
-  try {
-    writeSync(tty, `Erase the UGOS NVMe on ${ip}? Type ERASE MARS NVME to proceed: `);
-    const buffer = Buffer.alloc(128);
-    const length = readSync(tty, buffer, 0, buffer.length, null);
-    ensure(buffer.toString("utf8", 0, length) === "ERASE MARS NVME\n", "Installation cancelled");
-  } finally {
-    closeSync(tty);
-  }
+export async function confirmErase(prompt: Pick<Prompter, "text">, ip: string, debug = false) {
+  const phrase = "ERASE MARS NVME";
+  const message = debug
+    ? "入力テストのみ。消去は行いません。"
+    : `${ip} の内蔵 NVMe から UGOS と全パーティションを消去します。`;
+  const answer = await prompt.text({
+    message: `${message}「${phrase}」を入力してください`,
+  });
+  if (answer === phrase) return;
+  const chars = Array.from(answer);
+  let index = 0;
+  while (index < phrase.length && chars[index] === phrase[index]) index++;
+  throw new Error(
+    [
+      "確認文が一致しないため中止しました。NVMe は変更していません。",
+      `期待値: ${phrase}（${phrase.length}文字） / 入力: ${chars.length}文字`,
+      `${index + 1}文字目: 期待値 ${describeChar(phrase[index])} / 入力 ${describeChar(chars[index])}`,
+    ].join("\n"),
+  );
 }
 
-async function deploy(ip: string, installer: string, pub: string) {
+async function deploy(ip: string, installer: string) {
   const { exec } = getContext();
   const dir = mkdtempSync(join(tmpdir(), "mars-install-"));
   try {
     const lib = join(dir, "var/lib");
-    mkdirSync(join(lib, "mars-recovery"), { recursive: true });
-    mkdirSync(join(lib, "sops-nix"));
-    writeFileSync(join(lib, "mars-recovery/authorized_keys"), pub + "\n", { mode: 0o600 });
+    mkdirSync(join(lib, "sops-nix"), { recursive: true, mode: 0o700 });
     const target = join(lib, "sops-nix/key.txt");
     copyFileSync(join(keys, "sops.key"), target);
     chmodSync(target, 0o600);
@@ -103,13 +78,7 @@ async function deploy(ip: string, installer: string, pub: string) {
 
 const steps = {
   checkConfig,
-  verifyBackup: async (ip: string, live: string, image: string | { usb: string }) => {
-    if (typeof image !== "string") return verifyUsb(ip, live, image.usb);
-    await verifyBackup(live, image);
-  },
-  recoveryKey,
   checkRescue,
-  confirmErase,
   deploy,
   build: async () =>
     (
@@ -123,22 +92,14 @@ const steps = {
     ).stdout.trim(),
 };
 
-export async function install(
-  ip: string,
-  live: string,
-  image: string | { usb: string },
-  erase: boolean,
-  actions = steps,
-) {
+export async function install(ip: string, prompt?: Pick<Prompter, "text">, actions = steps) {
   await actions.checkConfig();
-  await actions.verifyBackup(ip, live, image);
-  const pub = await actions.recoveryKey();
   const installer = await actions.build();
   await actions.checkRescue(ip);
-  if (!erase) {
+  if (!prompt) {
     console.log("Checks passed. Dry run only.");
     return;
   }
-  actions.confirmErase(ip);
-  await actions.deploy(ip, installer, pub);
+  await confirmErase(prompt, ip);
+  await actions.deploy(ip, installer);
 }
