@@ -1,0 +1,36 @@
+{
+  "volume2": {
+    "array": "03ffd188:69cf8a1b:890f2a31:7c81e943",
+    "mapper": "ug_76FE8E_1759946463_pool2-volume1",
+    "fsUuid": "30d5e825-1431-492d-8923-ee44a65787df",
+    "members": {
+      "0": {
+        "partUuid": "13a3ee62-bb4a-43a8-bfe6-3a958a1fd3e6",
+        "uuid": "d415c923:f94e1a0f:9162873e:4669527b",
+        "bytes": 2984208498688
+      },
+      "1": {
+        "partUuid": "cf066396-02f0-4c37-97a0-c95720edc159",
+        "uuid": "183edca3:28ed846c:3577d30e:a2acca0a",
+        "bytes": 2984208498688
+      }
+    }
+  },
+  "volume1": {
+    "array": "8b37054f:03aed67a:f431bffe:cc87d5e2",
+    "mapper": "ug_76FE8E_1759586474_pool1-volume1",
+    "fsUuid": "7456e63f-20f7-434d-b3b1-41d9ca7e6083",
+    "members": {
+      "0": {
+        "partUuid": "030431e0-3ec6-4fcb-adab-dfbd2b01525a",
+        "uuid": "3455538e:4b9df9e7:942bed93:1f9c39d8",
+        "bytes": 11983753576448
+      },
+      "1": {
+        "partUuid": "f969d052-4861-4f9e-9c8b-bebd30d42bbc",
+        "uuid": "c87853b6:a462d402:3f688df6:081d12c0",
+        "bytes": 11983753576448
+      }
+    }
+  }
+}
