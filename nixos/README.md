@@ -13,7 +13,7 @@ This flake is the long-lived configuration. Use [Phase 4](../install-script/src/
 | `modules/services/access.nix` | SSH and SOPS |
 | `modules/storage/` | Assembly and mounting of existing mirrors |
 
-Restore `hosts/mars/os-device.local` from the trusted Mac. The optional `hosts/mars/storage.local.json` is generated from verified backups in Phase 5. Both are Git-ignored identifiers, visible to Nix. Never put private keys under this flake. See [key management](../docs/keys.md).
+Restore `hosts/mars/os-device.local` from the trusted Mac. Only this identifier is ignored. The Phase 5 RAID inventory `hosts/mars/storage.local.json` is tracked. See the [deployment runbook](../AGENTS.md). Never put private keys under this flake. See [key management](../docs/keys.md).
 
 From this directory evaluate without deploying. Use a path flake to include local files.
 
