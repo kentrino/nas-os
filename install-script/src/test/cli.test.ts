@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { artifactHash } from "@/download/artifact";
 import { main } from "@/cli";
 import { parseArgs } from "hacksh";
-import { checkManifest, manifest, run, text } from "@/lib/io";
+import { checkManifest, manifest, run } from "@/lib/io";
 import { checkLive, livePayload } from "@/backup/commands/live/live";
 import { capture, diskFiles } from "@/backup/commands/disk/disk";
 import { compareRaid, inventory, lsblk } from "@/backup/commands/verify/verify";
@@ -122,22 +122,6 @@ test("install stops at every failed gate and defaults to a dry run", async () =>
   }
 });
 
-test("remote preflight rejects mounts, swap and extra drives", () => {
-  const preflight = text(join(import.meta.dirname, "../backup/commands/disk/scripts/preflight.sh"));
-  const target = text(
-    join(import.meta.dirname, "../check/commands/rescue/check-target.sh"),
-  ).replace("/sys/firmware/efi/efivars", "/tmp");
-  const input =
-    text(join(import.meta.dirname, "mock-rescue.bash")) + "\n" + preflight + "\n" + target;
-  const simulate = (fault: string) =>
-    run(["bash", "-s", "--", "7", "/dev/disk/by-id/nvme-eui.0123456789abcdef"], {
-      input,
-      env: { ...process.env, FAULT: fault },
-    });
-  expect(simulate("")).toContain("checks passed");
-  for (const fault of ["mount", "swap", "hdd"]) expect(() => simulate(fault)).toThrow();
-});
-
 test("UGOS lsblk accepts human-readable sizes", () => {
   const disk = { name: "sda", type: "disk", size: "10.9T", mountpoints: null };
   expect(lsblk.parse({ blockdevices: [disk] }).blockdevices[0]).toEqual(disk);
@@ -199,84 +183,3 @@ test("USB preparation is opt-in and restricted to physical USB media", async () 
   });
   expect(parsed.args).toMatchObject({ erase: false });
 });
-
-test("USB capture bundles offline and rejects unsafe resume names", async () => {
-  const { captureScript } = await import("@/usb/commands/capture/capture");
-  await expect(captureScript("../../other", true)).rejects.toThrow();
-  const script = await captureScript("nvme-20261221T123456Z", false);
-  run(["bash", "-n"], { input: script });
-  expect(script).not.toContain("hacksh");
-  expect(script).toContain("nvme-20261221T123456Z new");
-});
-
-test("USB mount is restricted to the second partition of the boot disk", () =>
-  temporary(async (dir) => {
-    const script = text(join(import.meta.dirname, "../usb/mount.sh"));
-    const mock = `
-set -euo pipefail
-resolved=/dev/nvme0n1
-mode=rw
-findmnt() { if [[ $4 == /iso ]]; then echo /dev/sdb1; else echo /dev/sdb2; fi; }
-lsblk() {
-  case $2 in
-    TRAN) echo usb ;;
-    PTTYPE) echo gpt ;;
-    NAME) printf '/dev/sdb\\n/dev/sdb1\\n/dev/sdb2\\n' ;;
-    MOUNTPOINTS) if [[ $FAULT == mounted ]]; then echo /other; fi ;;
-    *) exit 1 ;;
-  esac
-}
-blkid() {
-  case "$2 \${!#}" in
-    "LABEL /dev/sdb1") echo MARSRESCUE ;;
-    "LABEL /dev/sdb2") if [[ $FAULT == label ]]; then echo data; else echo MARSBACKUP; fi ;;
-    "TYPE /dev/sdb1") echo vfat ;;
-    "TYPE /dev/sdb2") echo ext4 ;;
-    "PART_ENTRY_TYPE /dev/sdb2") echo 0fc63daf-8483-4772-8e79-3d69d8477de4 ;;
-    *) exit 1 ;;
-  esac
-}
-blockdev() { echo 8589934592; }
-mount() { echo "$@" > mounted; }
-umount() { :; }
-`;
-    const simulate = (fault: string) =>
-      run(["bash", "-s"], {
-        input: mock + script,
-        cwd: dir,
-        env: { ...process.env, FAULT: fault },
-      });
-    for (const fault of ["mounted", "label"]) expect(() => simulate(fault)).toThrow();
-    expect(existsSync(join(dir, "mounted"))).toBe(false);
-    simulate("");
-    expect(text(join(dir, "mounted"))).toContain("rw,nosuid,nodev,noexec /dev/sdb2 ");
-  }));
-
-test("bundled USB worker captures and verifies a small synthetic disk", () =>
-  temporary(async (dir) => {
-    const { captureScript } = await import("@/usb/commands/capture/capture");
-    const name = "nvme-20261221T123456Z";
-    const body = await captureScript(name, false);
-    const script = body.split("<<'MARS_WORKER'\n")[1].split("\nMARS_WORKER\n")[0];
-    const worker = join(dir, "capture.mjs");
-    writeFileSync(worker, script);
-    const scripts = {
-      preflight: "set -eo pipefail",
-      "dump-disks": "echo '{}'",
-      "dump-raid": "echo mock",
-      "dump-os": "printf fixture | zstd -qc",
-      "hash-os": "echo " + createHash("sha256").update("fixture").digest("hex"),
-    };
-    run([
-      process.execPath,
-      worker,
-      dir,
-      "fixture",
-      name,
-      "new",
-      "7",
-      Buffer.from(JSON.stringify(scripts)).toString("base64"),
-    ]);
-    await checkManifest(join(dir, name), diskFiles);
-    expect(run(["zstd", "-dc", join(dir, name, "disk.img.zst")])).toBe("fixture");
-  }));

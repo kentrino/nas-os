@@ -1,3 +1,4 @@
+import { sshSession } from "@/lib/ssh";
 import { randomBytes } from "node:crypto";
 import { basename, join } from "node:path";
 import { checkManifest, destination, ensure, osDevice, run, text } from "@/lib/io";
@@ -32,12 +33,12 @@ export async function backupLive() {
   const stamp = basename(dir);
   const remote = "/volume2/mars-backup-" + stamp;
   console.log("NAS:", remote);
-  run(
-    ["ssh", "-tt", "mars", `sudo /bin/bash -c "$(printf %s ${encoded} | base64 -d)" -- ${stamp}`],
-    { interactive: true },
-  );
+  using session = sshSession("mars");
+  session.execute(true, [`sudo /bin/bash -c "$(printf %s ${encoded} | base64 -d)" -- ${stamp}`], {
+    interactive: true,
+  });
   for (const name of ["settings.tar.zst", "SHA256SUMS", "failed"]) {
-    run(["ssh", "-T", "mars", "cat " + remote + "/" + name], { output: join(dir, name) });
+    session.execute(false, ["cat " + remote + "/" + name], { output: join(dir, name) });
   }
   await checkLive(dir);
   ensure(text(join(dir, "failed")).trim() === "0", "Phase 0 collector failed");

@@ -1,17 +1,17 @@
 import { defineCommand, type CommandContext } from "hacksh";
 import { z } from "zod";
 import { ip } from "@/lib/args";
-import { rescueScript } from "@/lib/io";
+import { remote } from "@/lib/remote";
 import { backup } from "@/usb/mount";
-import { captureScript } from "./capture";
 
 const schema = z.object({ positionals: z.tuple([ip, backup.optional()]) });
 
-async function run({ args, output }: CommandContext<typeof schema>) {
+function run({ args, output }: CommandContext<typeof schema>) {
   const [host, resume] = args.positionals;
   const name = resume ?? "nvme-" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
   output.println("MARSBACKUP: " + name);
-  rescueScript(host, await captureScript(name, !!resume));
+  using $ = remote(host);
+  $({ task: "capture", name, resume: !!resume });
 }
 
 export const captureCommand = defineCommand({

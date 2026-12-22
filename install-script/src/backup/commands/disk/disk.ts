@@ -12,18 +12,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
-import {
-  checkManifest,
-  destination,
-  diskSize,
-  ensure,
-  manifest,
-  osDevice,
-  rescue,
-  run,
-  text,
-} from "@/lib/io";
+import { join } from "node:path";
+import { checkManifest, ensure, manifest, run, text } from "@/lib/io";
 
 export const diskFiles = ["disks.json", "raid.txt", "disk.img.zst", "source.sha256"];
 
@@ -48,7 +38,8 @@ export async function verifyImage(file: string, size: number, expected?: string)
   }
 }
 
-type Collect = (task: string, path: string, ...args: number[]) => void;
+export type DiskTask = "dump-disks" | "dump-raid" | "dump-os" | "hash-os";
+type Collect = (task: DiskTask, path: string, ...args: number[]) => void;
 
 // Only advance the checkpoint after a full, independently readable zstd frame.
 export async function capture(
@@ -111,15 +102,6 @@ export async function capture(
   } finally {
     rmdirSync(path(".capturing"));
   }
-}
-
-export async function backupDisk(ip: string, resume?: string) {
-  const device = osDevice();
-  const dir = resume ? resolve(resume) : destination("nvme-");
-  initialize(dir, device, resume !== undefined);
-  await capture(dir, device, diskSize, 2 ** 30, (task, file, ...args) =>
-    rescue(ip, join(import.meta.dirname, "scripts", task + ".sh"), file, args),
-  );
 }
 
 export function initialize(dir: string, device: string, resume: boolean) {

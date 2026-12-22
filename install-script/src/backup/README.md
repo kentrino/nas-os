@@ -48,7 +48,7 @@ Install Node.js 24 and pnpm and zstd and have SSH, shasum and `~/.ssh/mars` avai
 ../mars.ts backup disk 192.168.0.191
 ```
 
-The existing Mac shortcut `~/backup-all.sh offline 192.168.0.191` also works. The launcher sends scripts over SSH without installing them. Each connection checks the rescue hostname, NVMe size and serial fingerprint, mounts, swap, holders and unexpected md devices. No RAID assembly is required.
+The existing Mac shortcut `~/backup-all.sh offline 192.168.0.191` also works. Use a rescue ISO with Node.js 24. The Mac bundles the TypeScript worker once and streams it to Node.js over SSH for each task. OpenSSH shares the connection within the command and closes it on exit. Each disk task checks the rescue hostname, NVMe size and serial fingerprint, mounts, swap, holders and unexpected md devices. No RAID assembly is required.
 
 ## Check the result
 

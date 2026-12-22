@@ -50,7 +50,7 @@ Node.js 24 と pnpm、SSH、zstd、shasum、`~/.ssh/mars` を用意する。圧�
 ../mars.ts backup disk 192.168.0.191
 ```
 
-設定済みの Mac では `~/backup-all.sh offline 192.168.0.191` も使える。各スクリプトは SSH 経由で送り、その場で実行する。接続ごとにホスト名、NVMe の容量とシリアルのハッシュ、マウント、swap、依存デバイス、予期しない md デバイスの有無を確認する。RAID の組み立ては不要。
+設定済みの Mac では `~/backup-all.sh offline 192.168.0.191` も使える。レスキュー USB には Node.js 24 を含む ISO を使う。Mac で TypeScript をまとめ、処理ごとに SSH の標準入力から Node.js に渡す。OpenSSH の接続はコマンド内で共有し、終了時に閉じる。ディスクを読むたびにホスト名、NVMe の容量とシリアルのハッシュ、マウント、swap、依存デバイス、予期しない md デバイスの有無を確認する。RAID の組み立ては不要。
 
 ## 取得結果を確認する
 

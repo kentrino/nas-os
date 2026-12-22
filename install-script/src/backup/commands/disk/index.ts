@@ -1,7 +1,7 @@
 import { defineCommand, type CommandContext } from "hacksh";
 import { z } from "zod";
 import { ip } from "@/lib/args";
-import { backupDisk } from "./disk";
+import { backupDisk } from "./local";
 
 const schema = z.object({
   positionals: z.tuple([ip, z.string().min(1).optional().meta({ title: "INCOMPLETE_DIR" })]),

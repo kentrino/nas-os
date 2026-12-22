@@ -1,6 +1,5 @@
-import { join } from "node:path";
-import { rescue } from "@/lib/io";
-
+import { remote } from "@/lib/remote";
 export function checkRescue(ip: string) {
-  rescue(ip, join(import.meta.dirname, "check-target.sh"));
+  using $ = remote(ip);
+  $({ task: "check" });
 }

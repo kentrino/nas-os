@@ -82,40 +82,6 @@ export function run(cmd: string[], opts: Options = {}) {
   }
 }
 
-export function rescue(ip: string, script: string, output?: string, args: number[] = []) {
-  return rescueScript(ip, text(script), output, args);
-}
-
-export function rescueScript(ip: string, body: string, output?: string, args: number[] = []) {
-  const preflight = text(join(import.meta.dirname, "../backup/commands/disk/scripts/preflight.sh"));
-  return run(
-    [
-      "ssh",
-      "-T",
-      "-i",
-      sshKey,
-      "-o",
-      "IdentitiesOnly=yes",
-      "-o",
-      "HostKeyAlias=mars-rescue",
-      "-o",
-      "StrictHostKeyChecking=yes",
-      "-o",
-      "ServerAliveInterval=15",
-      "-o",
-      "ServerAliveCountMax=3",
-      "root@" + ip,
-      "bash",
-      "-seu",
-      "--",
-      String(diskSize),
-      osDevice(),
-      ...args.map(String),
-    ],
-    { input: preflight + "\n" + body, output, interactive: !output },
-  );
-}
-
 export async function manifest(dir: string, files: string[]) {
   let lines = "";
   for (const file of files) {
