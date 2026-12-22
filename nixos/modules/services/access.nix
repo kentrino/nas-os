@@ -29,7 +29,7 @@
 
   services.openssh = {
     enable = true;
-    openFirewall = true;
+    openFirewall = false;
     authorizedKeysFiles = lib.mkForce [
       "/run/secrets/mars-admin"
       "/run/secrets/mars-%u"

@@ -62,6 +62,8 @@ ip=192.168.0.191
 
 The wrapper stages the production age key via `--extra-files`. The administrator SSH private key stays on the Mac. Boot from the installed disk without HDDs or USB and check the console host fingerprint when connecting.
 
+On the installed NAS console, run `sudo tailscale up --netfilter-mode=off --ssh=false --accept-dns=false`, authorize mars in kentrino.github and use `tailscale ip -4` as `ip` below. Connect from antares over Tailscale. The installed firewall blocks LAN SSH. If antares was re-enrolled, verify its addresses in `nixos/modules/networking/default.nix` before installation.
+
 ```sh
 ssh -i ~/.ssh/mars -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
 ```

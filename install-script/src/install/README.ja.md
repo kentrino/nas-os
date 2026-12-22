@@ -62,6 +62,8 @@ ip=192.168.0.191
 
 本番用 age 鍵を `--extra-files` で配置する。管理用 SSH 秘密鍵は Mac に残す。導入後は HDD を外したまま USB を抜いて内蔵ディスクから起動し、コンソールのホスト鍵指紋と照合して接続する。
 
+導入後は NAS のコンソールで `sudo tailscale up --netfilter-mode=off --ssh=false --accept-dns=false` を実行し、kentrino.github で mars を承認する。以下の `ip` には `tailscale ip -4` の出力を指定し、antares から Tailscale 経由で接続する。本番環境では LAN からの SSH は通らない。antares を再登録した場合は導入前に `nixos/modules/networking/default.nix` の両アドレスを確認する。
+
 ```sh
 ssh -i ~/.ssh/mars -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
 ```
