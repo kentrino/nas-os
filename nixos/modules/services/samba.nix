@@ -1,5 +1,7 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
+  folders = [ "data" "disks" ];
+  views = map (name: "mars-view-${name}.service") folders;
   secret = config.sops.secrets.smb-kentrino;
   share = path: {
     inherit path;
@@ -37,14 +39,36 @@ in
     };
   };
 
-  systemd.services.samba-smbd = {
-    requires = [ "sops-install-secrets.service" ];
-    after = [ "sops-install-secrets.service" ];
-    unitConfig.RequiresMountsFor = [ "/volume1" "/volume2" ];
-    preStart = lib.mkAfter ''
-      set -o pipefail
-      # smbpasswd reads the new password twice from stdin.
-      cat ${secret.path} ${secret.path} | ${config.services.samba.package}/bin/smbpasswd -s -a kentrino
-    '';
+  # UGOS left some directories with mode 000. Expose only the selected
+  # trees through read-only views inside smbd's mount namespace.
+  systemd.services = lib.listToAttrs (map (name:
+    let target = "/run/mars-view-${name}";
+    in lib.nameValuePair "mars-view-${name}" {
+      requires = [ "volume1.mount" ];
+      after = [ "volume1.mount" ];
+      serviceConfig = {
+        RuntimeDirectory = "mars-view-${name}";
+        ExecStart = "${pkgs.bindfs}/bin/bindfs -f -o ro,nodev,nosuid,noexec,default_permissions --force-user=kentrino --perms=0000:u+rD /volume1/${name} ${target}";
+      };
+      postStart = ''
+        for i in {1..50}; do
+          ${pkgs.util-linux}/bin/mountpoint -q ${target} && exit 0
+          sleep 0.1
+        done
+        exit 1
+      '';
+    }) folders) // {
+    samba-smbd = {
+      requires = [ "sops-install-secrets.service" ] ++ views;
+      after = [ "sops-install-secrets.service" ] ++ views;
+      serviceConfig.BindReadOnlyPaths = map (name:
+        "/run/mars-view-${name}:/volume1/${name}") folders;
+      unitConfig.RequiresMountsFor = [ "/volume1" "/volume2" ];
+      preStart = lib.mkAfter ''
+        set -o pipefail
+        # smbpasswd reads the new password twice from stdin.
+        cat ${secret.path} ${secret.path} | ${config.services.samba.package}/bin/smbpasswd -s -a kentrino
+      '';
+    };
   };
 }
