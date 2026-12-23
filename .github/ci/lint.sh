@@ -15,7 +15,8 @@ check_file() {
 }
 
 check_file .github/ci/security.nix
-if [[ -n "${BASE:-}" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+# Only enforce strict checks on files added after this lint policy existed.
+if [[ -n "${BASE:-}" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git cat-file -e "$BASE:.github/ci/lint.sh" 2>/dev/null; then
   while IFS= read -r -d '' file; do
     check_file "$file"
   done < <(git diff --diff-filter=A --name-only -z "$BASE" HEAD -- '*.nix')
