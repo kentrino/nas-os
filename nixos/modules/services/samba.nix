@@ -1,6 +1,8 @@
 { config, lib, pkgs, ... }:
 let
-  secret = config.sops.secrets.smb-kentrino;
+  secretKentrino = config.sops.secrets.smb-kentrino;
+  secretFamily = config.sops.secrets.smb-family;
+  volume1Writable = builtins.elem "volume1" config.mars.storage.writableVolumes;
   share = name: {
     path = "/${name}";
     "valid users" = "kentrino";
@@ -13,6 +15,12 @@ in
 {
   sops.secrets.smb-kentrino = {
     sopsFile = ../../hosts/mars/smb-kentrino.sops.json;
+    format = "binary";
+    mode = "0400";
+    restartUnits = [ "samba-smbd.service" ];
+  };
+  sops.secrets.smb-family = {
+    sopsFile = ../../hosts/mars/smb-family.sops.json;
     format = "binary";
     mode = "0400";
     restartUnits = [ "samba-smbd.service" ];
@@ -34,6 +42,24 @@ in
       };
       volume1 = share "volume1";
       volume2 = share "volume2";
+      family = {
+        path = "/volume1/media/family";
+        "valid users" = "kentrino family";
+        "guest ok" = "no";
+        "read only" = if volume1Writable then "no" else "yes";
+        "force group" = "family";
+        "create mask" = "0640";
+        "directory mask" = "0750";
+      };
+      personal = {
+        path = "/volume1/media/personal";
+        "valid users" = "kentrino";
+        "guest ok" = "no";
+        "read only" = if volume1Writable then "no" else "yes";
+        "force group" = "media";
+        "create mask" = "0640";
+        "directory mask" = "0750";
+      };
     };
   };
 
@@ -51,7 +77,8 @@ in
     preStart = lib.mkAfter ''
       set -o pipefail
       # smbpasswd reads the new password twice from stdin.
-      cat ${secret.path} ${secret.path} | ${config.services.samba.package}/bin/smbpasswd -s -a kentrino
+      cat ${secretKentrino.path} ${secretKentrino.path} | ${config.services.samba.package}/bin/smbpasswd -s -a kentrino
+      cat ${secretFamily.path} ${secretFamily.path} | ${config.services.samba.package}/bin/smbpasswd -s -a family
     '';
   };
 }

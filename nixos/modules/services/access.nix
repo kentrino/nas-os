@@ -8,11 +8,21 @@
     format = "binary";
     mode = "0400";
   };
+  users.groups.family = {};
+  users.groups.media = {};
+
   users.users.kentrino = {
     isNormalUser = true;
     uid = 1000;
-    extraGroups = [ "wheel" ];
+    extraGroups = [ "wheel" "family" "media" ];
     hashedPasswordFile = config.sops.secrets.kentrino-password.path;
+  };
+  users.users.family = {
+    isSystemUser = true;
+    uid = 1001;
+    group = "family";
+    shell = "/run/current-system/sw/bin/nologin";
+    description = "Family SMB-only account";
   };
   security.sudo.wheelNeedsPassword = true;
   sops.secrets.kentrino-password = {

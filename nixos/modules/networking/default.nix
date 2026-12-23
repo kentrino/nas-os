@@ -3,6 +3,7 @@ let
   mac4 = "100.65.41.8";
   mac6 = "fd7a:115c:a1e0::1438:2909";
   tunnel = config.services.tailscale.interfaceName;
+  servicePorts = "80,443,445";
 in
 {
   networking.useDHCP = true;
@@ -12,15 +13,17 @@ in
     extraSetFlags = [ "--netfilter-mode=off" "--ssh=false" "--accept-dns=false" ];
   };
 
-  services.samba.settings.global."hosts allow" = "127.0.0.1 ::1 ${mac4} ${mac6}";
+  services.samba.settings.global."hosts allow" = "127.0.0.1 ::1 100.64.0.0/10 fd7a:115c:a1e0::/48";
 
   networking.firewall = {
     enable = true;
     allowPing = false;
-    # Only the management Mac's Tailscale addresses may reach OpenSSH and SMB.
+    # OpenSSH stays restricted to the management Mac; SMB and Caddy HTTPS are open within Tailscale.
     extraCommands = ''
-      iptables -I nixos-fw -i ${tunnel} -s ${mac4}/32 -p tcp -m multiport --dports 22,445 -j nixos-fw-accept
-      ip6tables -I nixos-fw -i ${tunnel} -s ${mac6}/128 -p tcp -m multiport --dports 22,445 -j nixos-fw-accept
+      iptables -I nixos-fw -i ${tunnel} -s ${mac4}/32 -p tcp --dport 22 -j nixos-fw-accept
+      ip6tables -I nixos-fw -i ${tunnel} -s ${mac6}/128 -p tcp --dport 22 -j nixos-fw-accept
+      iptables -I nixos-fw -i ${tunnel} -p tcp -m multiport --dports ${servicePorts} -j nixos-fw-accept
+      ip6tables -I nixos-fw -i ${tunnel} -p tcp -m multiport --dports ${servicePorts} -j nixos-fw-accept
     '';
   };
 }

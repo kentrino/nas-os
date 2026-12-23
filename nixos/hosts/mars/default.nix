@@ -4,6 +4,8 @@
     ./disk.nix
     ../../modules/networking
     ../../modules/services/access.nix
+    ../../modules/services/media.nix
+    ../../modules/services/media-provision.nix
     ../../modules/services/samba.nix
     ../../modules/storage
   ];
