@@ -1,3 +1,44 @@
 [tools]
+bun = "1.3.10"
 "npm:@dotenvx/dotenvx" = "2.19.1"
 pnpm = "10.33.2"
+
+[tasks.check]
+description = "Run migrate tests, nixos flake check, and list nixos files to transfer"
+run = "./scripts/mars.ts check"
+
+[tasks.ssh]
+description = "Run a command on mars over Tailscale SSH"
+raw = true
+usage = """
+flag "-u --user <user>" help="SSH user (root or kentrino)" default="root" {
+  choices "root" "kentrino"
+}
+arg "[cmd]" var=#true help="Remote command to run (omit for interactive shell)"
+"""
+run = """
+eval "cmd=(${usage_cmd:-})"
+exec ./scripts/mars.ts ssh --user "${usage_user?}" -- "${cmd[@]}"
+"""
+
+[tasks.status]
+description = "Show mars system, RAID, failed units, and active SMB locks"
+run = "./scripts/mars.ts status"
+
+[tasks.stage]
+description = "Stage nixos/ to /root/mars-config.*, diff against /etc/nixos, and dry-activate"
+run = "./scripts/mars.ts stage"
+
+[tasks.apply]
+description = "Install a reviewed stage into /etc/nixos and run nixos-rebuild switch or boot"
+usage = """
+arg "<stage>" help="Remote stage path (/root/mars-config.XXXXXXXX)"
+flag "-m --mode <mode>" required=#true help="Activation mode: switch or boot" {
+  choices "switch" "boot"
+}
+"""
+run = './scripts/mars.ts apply "${usage_stage?}" --mode "${usage_mode?}"'
+
+[tasks.verify]
+description = "Verify systemd units, RAID1 arrays, mounts, logs, and SMB shares on mars"
+run = "./scripts/mars.ts verify"
