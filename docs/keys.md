@@ -9,7 +9,7 @@
 
 ## レスキュー USB
 
-[ビルドスクリプト](../install-script/src/build/build.ts) はレスキュー鍵で SOPS の暗号文を復号する。Nix に渡すのはビルド定義と SSH 公開鍵だけ。SSH 公開鍵は Nix ストアと USB から読めるため、ビルド結果を公開キャッシュに送らない。SSH 秘密鍵 `~/.ssh/mars` は Mac に保管する。
+[ビルドスクリプト](../migrate/src/build/build.ts) はレスキュー鍵で SOPS の暗号文を復号する。Nix に渡すのはビルド定義と SSH 公開鍵だけ。SSH 公開鍵は Nix ストアと USB から読めるため、ビルド結果を公開キャッシュに送らない。SSH 秘密鍵 `~/.ssh/mars` は Mac に保管する。
 
 同じ age 鍵から公開鍵を導出して ISO を暗号化する。Actions にアップロードするのは暗号化済み ISO とそのチェックサムだけ。成果物をダウンロードできても、復号にはレスキュー鍵が必要になる。GitHub Actions もこの鍵を扱うため、信頼できるブランチのワークフローだけを実行する。
 
@@ -20,7 +20,7 @@ gh repo view --json nameWithOwner
 gh secret set RESCUE_AGE_KEY < secrets/rescue.key
 ```
 
-鍵の交換時は新しい公開鍵で SSH 公開鍵を再暗号化し、GitHub Secret も更新して再ビルドする。過去の ISO の復号には当時の秘密鍵が必要。手順は [レスキュー USB](../p1-rescue-usb/README.md) を参照。
+鍵の交換時は新しい公開鍵で SSH 公開鍵を再暗号化し、GitHub Secret も更新して再ビルドする。過去の ISO の復号には当時の秘密鍵が必要。手順は [レスキュー USB](../migrate/rescue-usb/README.md) を参照。
 
 ## 本番 NAS
 

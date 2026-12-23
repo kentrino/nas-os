@@ -12,7 +12,7 @@ const [, , group, action] = process.argv;
 const printer =
   group === "backup" && action === "live"
     ? (await import("./backup/commands/live/printer")).livePrinter()
-    : group === "usb" && (action === "prepare" || action === "verify")
+    : group === "usb" && action === "prepare"
       ? plain()
       : undefined;
 await runMain(main, { printer });

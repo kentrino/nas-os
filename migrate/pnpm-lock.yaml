@@ -6,7 +6,27 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    dependencies:
+      hacksh:
+        specifier: 0.41.0
+        version: 0.41.0(zod@4.6.7)
+      tsx:
+        specifier: 4.23.16
+        version: 4.23.16
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24
+        version: 24.19.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite-plus:
+        specifier: 1.11.1
+        version: 1.11.1(@types/node@24.19.5)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(tsx@4.23.16)(typescript@5.9.3)
 
   install-script:
     dependencies:

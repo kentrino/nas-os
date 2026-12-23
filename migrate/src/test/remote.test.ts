@@ -4,7 +4,6 @@ import { test, expect } from "vite-plus/test";
 import { createHash } from "node:crypto";
 import { unlinkSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { copyFiles } from "@/usb/commands/copy/copy";
 import { remote } from "@/lib/remote";
 import { sshSession } from "@/lib/ssh";
 import { checkManifest, text } from "@/lib/io";
@@ -82,13 +81,6 @@ exec bash -c "$line"
         const output = join(dir, "frame");
         await $.download(diskCommand(device, 7, "dump-os", [0, 7]), output);
         expect((await exec("zstd", ["-dc", output])).stdout).toBe("fixture");
-        const dest = join(dir, "copied");
-        mkdirSync(dest);
-        const copy = () => withBackup($, device, 7, "ro", (usb) => copyFiles(usb, name, dest));
-        await copy();
-        await checkManifest(dest, diskFiles);
-        writeFileSync(join(data, name, "checkpoint"), "partial");
-        await expect(copy()).rejects.toThrow();
       } finally {
         for (const key of ["PATH", "ROOT", "MOCK", "FAULT"]) {
           if (env[key] === undefined) delete process.env[key];

@@ -27,7 +27,7 @@ mars_admin 'hostname; readlink -f /run/current-system; systemctl --failed; cat /
 The flake is in `nixos/`. The installed host has a working copy at `/etc/nixos`. Git operations alone do not deploy. Use `path:` so Nix sees the ignored NVMe identifier `hosts/mars/os-device.local`. Restore it from a trusted copy if missing. The RAID inventory `hosts/mars/storage.local.json` is tracked. Never substitute a guessed device path.
 
 ```sh
-MARS_TEST_NIX=1 pnpm check
+(cd migrate && MARS_TEST_NIX=1 pnpm check)
 (cd nixos && nix flake check --no-build --all-systems --no-update-lock-file "path:$PWD")
 git status --short --untracked-files=all -- nixos
 git -C nixos ls-files -- flake.nix flake.lock hosts modules

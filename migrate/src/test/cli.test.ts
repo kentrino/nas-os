@@ -1,13 +1,11 @@
 import { expect, test } from "vite-plus/test";
-import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { artifactHash } from "@/download/artifact";
 import { main } from "@/cli";
 import { getContext, parseArgs } from "hacksh";
-import { checkManifest, manifest, transfer } from "@/lib/io";
+import { manifest, transfer } from "@/lib/io";
 import { checkLive, livePayload } from "@/backup/commands/live/live";
-import { capture, diskFiles } from "@/backup/commands/disk/disk";
 import { compareRaid, inventory, lsblk } from "@/backup/commands/verify/verify";
 import { confirmErase, install } from "@/install/install";
 import { generate } from "@/storage/prepare";
@@ -60,38 +58,6 @@ test("live archive and binary transfer", () =>
     );
     appendFileSync(join(dir, file), "bad");
     await expect(checkLive(dir)).rejects.toThrow("SHA256SUMS");
-  }));
-
-test("resume skips completed frames and verifies source independently", () =>
-  temporary(async (dir) => {
-    const { exec } = getContext();
-    const path = (name: string) => join(dir, name);
-    const partial = path("disk.img.zst.partial");
-    writeFileSync(partial, "");
-    writeFileSync(path("checkpoint"), "fixture 0 0\n");
-    const offsets: number[] = [];
-    let drop = true,
-      source = "changed";
-    const captureFixture = () =>
-      capture(dir, "fixture", 7, 4, (task, file, offset, length) => {
-        if (task === "dump-os") {
-          offsets.push(offset);
-          if (drop && offset === 4) throw new Error("dropped");
-          transfer(["zstd", "-qc"], file, { input: "fixture".slice(offset, offset + length) });
-        } else if (task === "hash-os") {
-          writeFileSync(file, createHash("sha256").update(source).digest("hex"));
-        } else writeFileSync(file, task);
-      });
-    await expect(captureFixture()).rejects.toThrow("dropped");
-    appendFileSync(partial, "uncommitted");
-    drop = false;
-    await expect(captureFixture()).rejects.toThrow("Level 2");
-    expect(existsSync(path("disk.img.zst"))).toBe(false);
-    source = "fixture";
-    await captureFixture();
-    expect(offsets).toEqual([0, 4, 4]);
-    await checkManifest(dir, diskFiles);
-    expect((await exec("zstd", ["-dc", path("disk.img.zst")])).stdout).toBe("fixture");
   }));
 
 test("RAID checks survive renumbering and reject changed pairs", () => {

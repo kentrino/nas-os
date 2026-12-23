@@ -2,7 +2,7 @@
 
 # mars NixOS configuration
 
-This flake is the long-lived configuration. Use [Phase 4](../install-script/src/install/README.md) for the one-time installation and [Phase 5](../install-script/src/storage/README.md) for bringing existing data online.
+This flake is the long-lived configuration. Use [Phase 4](../migrate/src/install/README.md) for the one-time installation and [Phase 5](../migrate/src/storage/README.md) for bringing existing data online.
 
 | Path | Responsibility |
 | --- | --- |

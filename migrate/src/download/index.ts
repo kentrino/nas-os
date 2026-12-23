@@ -79,8 +79,7 @@ async function run({ exec, output, logger }: CommandContext<typeof schema>) {
 
 export const downloadCommand = defineCommand({
   name: "download",
-  description:
-    "最新の mars-rescue Artifact を検証・復号して install-script/src/download に保存する",
+  description: "最新の mars-rescue Artifact を検証・復号して migrate/src/download に保存する",
   args: schema,
   run,
 });

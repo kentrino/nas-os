@@ -13,7 +13,7 @@ import { ensure, keys, manifest, root } from "@/lib/io";
 
 export async function build() {
   const { exec } = getContext();
-  const dir = join(root, "p1-rescue-usb");
+  const dir = join(root, "migrate/rescue-usb");
   const work = mkdtempSync(join(dir, ".build-"));
   const key = join(work, "rescue.key");
   const src = join(work, "src");
