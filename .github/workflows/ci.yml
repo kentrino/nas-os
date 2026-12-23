@@ -1,0 +1,105 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Select checks
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --no-renames --name-only "$BASE" HEAD > "$RUNNER_TEMP/changes"
+            echo "range=$BASE..HEAD" >> "$GITHUB_OUTPUT"
+          else
+            git ls-files > "$RUNNER_TEMP/changes"
+            echo "range=HEAD" >> "$GITHUB_OUTPUT"
+          fi
+          grep -vE '\.md$' "$RUNNER_TEMP/changes" > "$RUNNER_TEMP/code" || true
+          if grep -Eq '^(nixos/|\.github/(ci/|workflows/ci.yml))' "$RUNNER_TEMP/code"; then
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq '^(migrate/|nixos/|\.github/(ci/|workflows/ci.yml))' "$RUNNER_TEMP/code"; then
+            echo 'test=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        if: steps.changes.outputs.build == 'true'
+        with:
+          primary-key: mars-linux-v1-${{ hashFiles('nixos/flake.lock', 'nixos/modules/storage/ugos*') }}
+          restore-prefixes-first-match: mars-linux-v1-
+          gc-max-store-size: 2G
+
+      - name: Scan commits for secrets
+        env:
+          RANGE: ${{ steps.changes.outputs.range }}
+        run: |
+          pkgs="github:NixOS/nixpkgs/$(jq -er '.nodes.nixpkgs.locked.rev' nixos/flake.lock)"
+          echo "PKGS=$pkgs" >> "$GITHUB_ENV"
+          nix shell "$pkgs#gitleaks" -c gitleaks git --redact --log-opts="$RANGE"
+
+      - name: Evaluate flakes and security policy
+        if: steps.changes.outputs.test == 'true'
+        run: |
+          nix flake check --no-update-lock-file --all-systems --no-build ./nixos
+          nix eval --no-update-lock-file ./nixos#nixosConfigurations.mars.config --apply "$(cat .github/ci/security.nix)"
+          nix flake check --no-update-lock-file --no-build ./migrate/rescue-usb
+
+      - name: Check Nix style
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        if: steps.changes.outputs.test == 'true'
+        run: nix shell "$PKGS#statix" "$PKGS#deadnix" "$PKGS#nixfmt" -c bash .github/ci/lint.sh
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.changes.outputs.test == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.changes.outputs.test == 'true'
+        with:
+          package_json_file: migrate/package.json
+          cache: true
+          cache_dependency_path: migrate/pnpm-lock.yaml
+      - name: Test migration CLI and storage modes
+        if: steps.changes.outputs.test == 'true'
+        working-directory: migrate
+        run: |
+          pnpm install --frozen-lockfile --prefer-offline
+          MARS_TEST_NIX=1 pnpm check
+
+      - name: Build mars including UGOS patches
+        if: steps.changes.outputs.build == 'true'
+        run: |
+          config=./nixos#nixosConfigurations.mars.config
+          nix build --no-link --no-update-lock-file --print-build-logs "$config.system.build.toplevel"
+
+          # Pin the small custom outputs through cache GC, not the whole OS closure.
+          nix eval --json --no-update-lock-file "$config" --apply '
+            c: map (p: p.outPath) (builtins.filter
+              (p: builtins.elem (p.pname or "") [ "ext4-ugos" "e2fsprogs" ])
+              (c.boot.extraModulePackages ++ c.environment.systemPackages))
+          ' | jq -r '.[]' | while read -r path; do
+            nix-store --realise "$path" --add-root "$RUNNER_TEMP/${path##*/}"
+          done
