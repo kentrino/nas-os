@@ -159,7 +159,11 @@ in
     startAt = "*-*-* 04:00:00";
     compression = "zstd";
   };
-  systemd.services.postgresqlBackup-immich.unitConfig.RequiresMountsFor = [ "/volume2" ];
+  systemd.services.postgresqlBackup-immich = {
+    requires = lib.optional volume2Writable "mars-media-dirs.service";
+    after = lib.optional volume2Writable "mars-media-dirs.service";
+    unitConfig.RequiresMountsFor = [ "/volume2" ];
+  };
 
   # Ensure media, Immich, and backup directories exist with intended permissions after mount
   systemd.services.mars-media-dirs = lib.mkIf (volume1Writable || volume2Writable) {
@@ -189,6 +193,7 @@ in
         install -d -m 0750 -o immich -g immich /volume1/immich
       ''}
       ${lib.optionalString volume2Writable ''
+        ${pkgs.acl}/bin/setfacl -m u:postgres:--x /volume2
         install -d -m 0755 -o root -g root /volume2/backups
         install -d -m 0700 -o postgres -g postgres /volume2/backups/postgres
       ''}
