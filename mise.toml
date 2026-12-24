@@ -3,6 +3,32 @@ bun = "1.3.10"
 "npm:@dotenvx/dotenvx" = "2.19.1"
 pnpm = "10.33.2"
 
+[tasks."actions:lint"]
+description = "Check GitHub Actions workflows"
+depends = ["actions:lint:*"]
+
+[tasks."actions:lint:pinact"]
+tools = { pinact = "5.0.2" }
+run = "pinact run --fix=false --no-api"
+
+[tasks."actions:lint:actionlint"]
+tools = { actionlint = "1.7.12" }
+run = "actionlint"
+
+[tasks."actions:lint:zizmor"]
+tools = { zizmor = "1.33.1" }
+run = "zizmor --offline .github/workflows"
+
+[tasks."actions:fix"]
+description = "Pin GitHub Actions to commit SHAs"
+tools = { pinact = "5.0.2" }
+run = "pinact run"
+
+[tasks."actions:update"]
+description = "Update GitHub Actions to the latest releases and pin their SHAs"
+tools = { pinact = "5.0.2" }
+run = "pinact run --update"
+
 [tasks.check]
 description = "Run migrate tests, nixos flake check, and list nixos files to transfer"
 run = "./scripts/mars.ts check"
