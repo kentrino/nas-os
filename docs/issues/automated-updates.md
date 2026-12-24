@@ -1,8 +1,8 @@
 # 定期的なセキュリティ更新と安全な自動適用
 
-**未着手（2026-12-24 時点）** / 優先度: 高
+**実装済み・未適用（2026-12-24 時点）** / 優先度: 高
 
-NixOS 26.11 へのアップグレードは完了しているが、定期的なパッケージ・セキュリティ更新と NAS 側への適用フローが未構築。
+リポジトリ側の実装（NixOS モジュール・署名鍵・SOPS シークレット・GitHub Actions・Dependabot・GC 設定）は完了。`mars` への `mise run stage` / `apply` および動作検証が残り。
 
 `mars` は UGOS 互換の独自カーネルモジュール（`ext4-ugos`）と Git 管理外の `nixos/hosts/mars/os-device.local` を使用しているため、無条件の `system.autoUpgrade` や自動再起動は避け、検証と手動承認を挟む構成にする。
 
@@ -29,17 +29,18 @@ HEAD の SHA 変化確認 → main 取得 → コミット署名検証 → ビ�
 
 ## 対応項目
 
-- [ ] GitHub Actions で週次の `flake.lock` 更新 PR を自動作成する
-- [ ] GitHub Actions 自体のアクション依存関係（`.github/workflows/`）を定期更新する仕組み（Dependabot 等）を導入する
-- [ ] 更新トリガー用の `ntfy.sh` トピックを発行し、GitHub Actions Secret（`NTFY_TRIGGER_TOPIC`）と `mars` の SOPS（例: `nixos/hosts/mars/ntfy-trigger.sops.json`）に登録する（アラート通知用トピックとは分離する）
-- [ ] `main` の CI 成功後に `ntfy.sh` へ起動ノックを送信するステップを GitHub Actions に追加する
-- [ ] `mars` 側（例: `nixos/modules/services/auto-update.nix`）に以下を構築する（`os-device.local` を維持しつつ、`boot` モード中心で安全に反映する）
+- [x] GitHub Actions で週次の `flake.lock` 更新 PR を自動作成する
+- [x] GitHub Actions 自体のアクション依存関係（`.github/workflows/`）を定期更新する仕組み（Dependabot 等）を導入する
+- [x] 更新トリガー用の `ntfy.sh` トピックを発行し、GitHub Actions Secret（`NTFY_TRIGGER_TOPIC`）と `mars` の SOPS（例: `nixos/hosts/mars/ntfy-trigger.sops.json`）に登録する（アラート通知用トピックとは分離する）
+- [x] `main` の CI 成功後に `ntfy.sh` へ起動ノックを送信するステップを GitHub Actions に追加する
+- [x] `mars` 側（例: `nixos/modules/services/auto-update.nix`）に以下を構築する（`os-device.local` を維持しつつ、`boot` モード中心で安全に反映する）
   - `mars-update-listener.service`: `ntfy subscribe`（外向き SSE）で常駐し、受信時に本体を `start` するだけ
   - `mars-auto-update.service`（`Type=oneshot`）: クールダウン確認 → `git ls-remote` で SHA 変化確認 → `git fetch` → 署名検証 → 適用 → 通知
   - `mars-auto-update.timer`: SSE 切断時の取りこぼし拾い上げ用フォールバック（1日1回など）
-- [ ] `mars` 側で信頼済み署名鍵によるコミット署名検証を必須化する（SSE メッセージ自体は起動ノックとしてのみ扱い、GitHub アカウント侵害やトピック漏洩時の root 権限奪取を防ぐ）
-- [ ] 更新の成功・失敗および再起動待ちを通知する（[monitoring-and-alerts.md](monitoring-and-alerts.md) と連携）
-- [ ] 古い NixOS 世代の自動削除と Nix ストア GC を設定する
+- [x] `mars` 側で信頼済み署名鍵によるコミット署名検証を必須化する（SSE メッセージ自体は起動ノックとしてのみ扱い、GitHub アカウント侵害やトピック漏洩時の root 権限奪取を防ぐ）
+- [x] 更新の成功・失敗および再起動待ちを通知する（[monitoring-and-alerts.md](monitoring-and-alerts.md) と連携）
+- [x] 古い NixOS 世代の自動削除と Nix ストア GC を設定する
+- [ ] `mars` へ `mise run stage` / `apply` して実機で動作検証する
 
 ## 適用ポリシーの目安
 

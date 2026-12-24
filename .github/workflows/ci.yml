@@ -138,3 +138,30 @@ jobs:
           ' | jq -r '.[]' | while read -r path; do
             nix-store --realise "$path" --add-root "$RUNNER_TEMP/${path##*/}"
           done
+
+  notify-mars:
+    needs: [changes, lint, migrate-test, build]
+    if: |
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.build == 'true' &&
+      needs.lint.result == 'success' &&
+      (needs.migrate-test.result == 'success' || needs.migrate-test.result == 'skipped') &&
+      needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Trigger mars auto-update via ntfy.sh
+        env:
+          NTFY_TRIGGER_TOPIC: ${{ secrets.NTFY_TRIGGER_TOPIC }}
+        run: |
+          if [[ -z "$NTFY_TRIGGER_TOPIC" ]]; then
+            echo "NTFY_TRIGGER_TOPIC is not set; skipping notification."
+            exit 0
+          fi
+          if ! printf 'url = "https://ntfy.sh/%s"\n' "$NTFY_TRIGGER_TOPIC" \
+            | curl -fs --connect-timeout 10 --max-time 20 -X POST -d "update" -K - >/dev/null; then
+            echo "Failed to send ntfy.sh trigger" >&2
+            exit 1
+          fi

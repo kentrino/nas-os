@@ -4,6 +4,7 @@
     ./disk.nix
     ../../modules/networking
     ../../modules/services/access.nix
+    ../../modules/services/auto-update.nix
     ../../modules/services/media.nix
     ../../modules/services/media-provision.nix
     ../../modules/services/samba.nix
@@ -29,6 +30,12 @@
   networking.hostName = "mars";
   time.timeZone = "Asia/Tokyo";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings.auto-optimise-store = true;
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
 
   boot.loader.systemd-boot = {
     enable = true;
