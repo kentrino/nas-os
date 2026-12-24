@@ -1,5 +1,7 @@
 # flake 入力の追従先が固定されておらず、週次更新で無審査のコードが入る
 
+> 以下は調査時点の記録。現在の更新手順は [Renovate](../renovate.md) を参照。
+
 **未着手（2026-12-24 時点）** / 優先度: 中
 
 `mars` で動くコードは `nixos/flake.lock` のハッシュで固定されている。一方、[nixos/flake.nix](../../nixos/flake.nix) の入力は可変な参照を追従しており、週次の `nix flake update` がその時点の最新をまとめて取り込む。上流のいずれかが侵害されると、次の更新 PR にそのコードが入る。
@@ -35,4 +37,4 @@
 - [nixos/flake.nix](../../nixos/flake.nix) — 入力の定義
 - [nixos/flake.lock](../../nixos/flake.lock) — 現在のロック
 - [nixos/modules/services/rex.nix](../../nixos/modules/services/rex.nix) — Rex login server の有効化
-- [.github/workflows/update-flake.yml](../../.github/workflows/update-flake.yml) — 週次の更新
+- [.github/workflows/update-flake.yml](https://github.com/kentrino/ugreen-nas-nixos/blob/76c3122e3ab5c6cd42037c1514685724c63c0e87/.github/workflows/update-flake.yml) — 週次の更新

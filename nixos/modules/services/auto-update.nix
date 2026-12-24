@@ -276,6 +276,10 @@ let
         [[ -z "$file" ]] && continue
         case "$file" in
           nixos/modules/networking/* \
+          | nixos/flake.lock \
+          | nixos/modules/services/dev-tools.nix \
+          | nixos/modules/services/mise.toml \
+          | nixos/modules/services/mise.lock \
           | nixos/modules/services/access.nix \
           | nixos/modules/storage/* \
           | nixos/hosts/mars/disk.nix \
