@@ -139,6 +139,36 @@ jobs:
             nix-store --realise "$path" --add-root "$RUNNER_TEMP/${path##*/}"
           done
 
+  checks:
+    needs: [changes, lint, migrate-test, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify required checks
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          MIGRATE_TEST_RESULT: ${{ needs.migrate-test.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "changes failed: $CHANGES_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$LINT_RESULT" != "success" ]]; then
+            echo "lint failed: $LINT_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$MIGRATE_TEST_RESULT" != "success" && "$MIGRATE_TEST_RESULT" != "skipped" ]]; then
+            echo "migrate-test failed: $MIGRATE_TEST_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$BUILD_RESULT" != "success" && "$BUILD_RESULT" != "skipped" ]]; then
+            echo "build failed: $BUILD_RESULT" >&2
+            exit 1
+          fi
+
   notify-mars:
     needs: [changes, lint, migrate-test, build]
     if: |
