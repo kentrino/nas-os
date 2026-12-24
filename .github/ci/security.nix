@@ -33,6 +33,8 @@ assert builtins.all (name: samba.${name}."guest ok" == "no") [
 assert !c.boot.swraid.enable && !c.boot.initrd.services.lvm.enable;
 assert builtins.any (pkg: pkg.pname == "ext4-ugos") c.boot.extraModulePackages;
 assert c.systemd.services ? mars-update-listener && c.systemd.services ? mars-auto-update;
+assert c.systemd.services.mars-auto-update.serviceConfig.StateDirectoryMode == "0700";
+assert c.systemd.services.mars-auto-update.serviceConfig.TimeoutStartSec == "30m";
 assert c.sops.secrets.ntfy-trigger.mode == "0400" && c.sops.secrets.ntfy-alert.mode == "0400";
 assert c.nix.gc.automatic;
 true

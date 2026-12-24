@@ -34,10 +34,10 @@ HEAD の SHA 変化確認 → main 取得 → コミット署名検証 → ビ�
 - [x] 更新トリガー用の `ntfy.sh` トピックを発行し、GitHub Actions Secret（`NTFY_TRIGGER_TOPIC`）と `mars` の SOPS（例: `nixos/hosts/mars/ntfy-trigger.sops.json`）に登録する（アラート通知用トピックとは分離する）
 - [x] `main` の CI 成功後に `ntfy.sh` へ起動ノックを送信するステップを GitHub Actions に追加する
 - [x] `mars` 側（例: `nixos/modules/services/auto-update.nix`）に以下を構築する（`os-device.local` を維持しつつ、`boot` モード中心で安全に反映する）
-  - `mars-update-listener.service`: `ntfy subscribe`（外向き SSE）で常駐し、受信時に本体を `start` するだけ
-  - `mars-auto-update.service`（`Type=oneshot`）: クールダウン確認 → `git ls-remote` で SHA 変化確認 → `git fetch` → 署名検証 → 適用 → 通知
+  - `mars-update-listener.service`: `curl`（外向き SSE）で常駐し、受信時に本体を `start` するだけ
+  - `mars-auto-update.service`（`Type=oneshot`）: クールダウン確認 → `git ls-remote` で SHA 変化確認 → `git fetch` → 署名検証 → 祖先・変更パス検証 → 適用 → 通知
   - `mars-auto-update.timer`: SSE 切断時の取りこぼし拾い上げ用フォールバック（1日1回など）
-- [x] `mars` 側で信頼済み署名鍵によるコミット署名検証を必須化する（SSE メッセージ自体は起動ノックとしてのみ扱い、GitHub アカウント侵害やトピック漏洩時の root 権限奪取を防ぐ）
+- [x] `mars` 側で運用者本人の署名鍵のみによるコミット署名検証を必須化する（GitHub web-flow 鍵は信頼せず、PR もローカルで署名マージする。SSE メッセージ自体は起動ノックとしてのみ扱い、GitHub アカウント侵害やトピック漏洩時の root 権限奪取を防ぐ）
 - [x] 更新の成功・失敗および再起動待ちを通知する（[monitoring-and-alerts.md](monitoring-and-alerts.md) と連携）
 - [x] 古い NixOS 世代の自動削除と Nix ストア GC を設定する
 - [ ] `mars` へ `mise run stage` / `apply` して実機で動作検証する
