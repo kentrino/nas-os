@@ -7,6 +7,7 @@
     ../../modules/services/auto-update.nix
     ../../modules/services/media.nix
     ../../modules/services/media-provision.nix
+    ../../modules/services/rex.nix
     ../../modules/services/samba.nix
     ../../modules/storage
   ];
@@ -50,5 +51,6 @@
 
   environment.systemPackages = with pkgs; [
     ethtool pciutils smartmontools nvme-cli lm_sensors efibootmgr jq
+    codex git gh ripgrep
   ];
 }

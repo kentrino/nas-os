@@ -3,7 +3,7 @@ let
   mac4 = "100.65.41.8";
   mac6 = "fd7a:115c:a1e0::1438:2909";
   tunnel = config.services.tailscale.interfaceName;
-  servicePorts = "80,443,445";
+  servicePorts = "80,443,445,7297";
 in
 {
   networking.useDHCP = true;
@@ -18,7 +18,7 @@ in
   networking.firewall = {
     enable = true;
     allowPing = false;
-    # OpenSSH stays restricted to the management Mac; SMB and Caddy HTTPS are open within Tailscale.
+    # OpenSSH stays restricted to the management Mac; SMB, Caddy HTTPS, and Rex Tailscale Serve are open within Tailscale.
     extraCommands = ''
       iptables -I nixos-fw -i ${tunnel} -s ${mac4}/32 -p tcp --dport 22 -j nixos-fw-accept
       ip6tables -I nixos-fw -i ${tunnel} -s ${mac6}/128 -p tcp --dport 22 -j nixos-fw-accept
