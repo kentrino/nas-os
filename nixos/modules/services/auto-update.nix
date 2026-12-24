@@ -6,7 +6,13 @@
 }:
 let
   trustedUpdateKeys = ./trusted-update-keys.asc;
-  trustedKeyFingerprint = "2272AF35228F6A2C0927CA05FF3C6C082E30E2A0";
+  # Intentionally allow both the owner's GPG key and GitHub's active web-flow key
+  # so weekly flake.lock PRs can be merged via the GitHub Web UI (accepting the
+  # tradeoff against GitHub account compromise).
+  allowedFingerprints = [
+    "2272AF35228F6A2C0927CA05FF3C6C082E30E2A0"
+    "968479A1AFF927E37D1A566BB5690EEEBB952194"
+  ];
 
   marsNotify = pkgs.writeShellApplication {
     name = "mars-notify";
@@ -149,7 +155,8 @@ let
       state_dir="/var/lib/mars-auto-update"
       repo_dir="''${state_dir}/repo"
       repo_url="https://github.com/kentrino/ugreen-nas-nixos.git"
-      allowed_fpr="${trustedKeyFingerprint}"
+      allowed_fpr_1="${builtins.elemAt allowedFingerprints 0}"
+      allowed_fpr_2="${builtins.elemAt allowedFingerprints 1}"
       git_http_opts=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30)
 
       now="$(date +%s)"
@@ -210,7 +217,7 @@ let
       verify_ok=0
       if verify_out="$(GNUPGHOME="$gnupg_home" git -C "$repo_dir" -c gpg.program=gpg verify-commit --raw FETCH_HEAD 2>&1)"; then
         primary_fpr="$(printf '%s\n' "$verify_out" | awk '$1 == "[GNUPG:]" && $2 == "VALIDSIG" { print ($12 != "" ? $12 : $3); exit }')"
-        if [[ "$primary_fpr" == "$allowed_fpr" ]]; then
+        if [[ "$primary_fpr" == "$allowed_fpr_1" || "$primary_fpr" == "$allowed_fpr_2" ]]; then
           verify_ok=1
         fi
       fi
@@ -220,7 +227,7 @@ let
           --title "mars: update signature verification failed" \
           --priority high \
           --tags "rotating_light" \
-          --message "Commit ''${short_sha} (''${subject}) failed GPG signature verification against the trusted owner key. No changes were applied."
+          --message "Commit ''${short_sha} (''${subject}) failed GPG signature verification against trusted update keys. No changes were applied."
         printf '%s\n' "$fetched_sha" > "''${state_dir}/last-invalid-sha"
         echo "Signature verification failed for ''${fetched_sha}" >&2
         exit 1

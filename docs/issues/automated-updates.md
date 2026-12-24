@@ -37,7 +37,7 @@ HEAD の SHA 変化確認 → main 取得 → コミット署名検証 → ビ�
   - `mars-update-listener.service`: `curl`（外向き SSE）で常駐し、受信時に本体を `start` するだけ
   - `mars-auto-update.service`（`Type=oneshot`）: クールダウン確認 → `git ls-remote` で SHA 変化確認 → `git fetch` → 署名検証 → 祖先・変更パス検証 → 適用 → 通知
   - `mars-auto-update.timer`: SSE 切断時の取りこぼし拾い上げ用フォールバック（1日1回など）
-- [x] `mars` 側で運用者本人の署名鍵のみによるコミット署名検証を必須化する（GitHub web-flow 鍵は信頼せず、PR もローカルで署名マージする。SSE メッセージ自体は起動ノックとしてのみ扱い、GitHub アカウント侵害やトピック漏洩時の root 権限奪取を防ぐ）
+- [x] `mars` 側で信頼済み署名鍵によるコミット署名検証を必須化する（運用者本人の GPG 鍵と GitHub `web-flow.gpg` 鍵の両方を許可する設計。週次 `flake.lock` PR を GitHub Web UI からマージできる運用性を優先し、GitHub アカウント侵害時の防御範囲が狭まるトレードオフを明示的に許容する。SSE メッセージ自体は起動ノックとしてのみ扱い、トピック漏洩時の任意コード実行を防ぐ）
 - [x] 更新の成功・失敗および再起動待ちを通知する（[monitoring-and-alerts.md](monitoring-and-alerts.md) と連携）
 - [x] 古い NixOS 世代の自動削除と Nix ストア GC を設定する
 - [ ] `mars` へ `mise run stage` / `apply` して実機で動作検証する
