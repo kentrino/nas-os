@@ -1,5 +1,4 @@
-{ ... }:
-{
+_: {
   services.rex.loginServer = {
     enable = true;
     tailscaleServe.enable = true;

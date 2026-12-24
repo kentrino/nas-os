@@ -11,8 +11,8 @@ let
   expected = [
     "iptables -I nixos-fw -i tailscale0 -s 100.65.41.8/32 -p tcp --dport 22 -j nixos-fw-accept"
     "ip6tables -I nixos-fw -i tailscale0 -s fd7a:115c:a1e0::1438:2909/128 -p tcp --dport 22 -j nixos-fw-accept"
-    "iptables -I nixos-fw -i tailscale0 -p tcp -m multiport --dports 80,443,445 -j nixos-fw-accept"
-    "ip6tables -I nixos-fw -i tailscale0 -p tcp -m multiport --dports 80,443,445 -j nixos-fw-accept"
+    "iptables -I nixos-fw -i tailscale0 -p tcp -m multiport --dports 80,443,445,7297 -j nixos-fw-accept"
+    "ip6tables -I nixos-fw -i tailscale0 -p tcp -m multiport --dports 80,443,445,7297 -j nixos-fw-accept"
   ];
 in
 assert fw.enable && closed fw && builtins.all closed (builtins.attrValues fw.interfaces);
