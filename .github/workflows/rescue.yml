@@ -30,7 +30,7 @@ jobs:
           test -n "$RESCUE_AGE_KEY"
           pkgs="github:NixOS/nixpkgs/$(jq -er '.nodes.nixpkgs.locked.rev' flake.lock)"
           nix shell "$pkgs#age" "$pkgs#sops" -c node ../src/mars.ts build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mars-rescue
           path: |
