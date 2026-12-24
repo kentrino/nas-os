@@ -10,6 +10,7 @@ export const flake = join(root, "nixos");
 export const host = join(flake, "hosts/mars");
 export const keys = join(root, "secrets");
 export const sshKey = join(homedir(), ".ssh/mars");
+export const rootSshKey = join(homedir(), ".ssh/mars_root");
 export const diskSize = 128035676160;
 export const text = (file: string) => readFileSync(file, "utf8");
 

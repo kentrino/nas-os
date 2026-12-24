@@ -9,6 +9,7 @@
 | `hosts/mars/default.nix` | ホスト、ハードウェア、モジュール、ストレージの段階 |
 | `hosts/mars/disk.nix` | 検証済み by-id で指定する内蔵 NVMe のみ |
 | `hosts/mars/admin.sops.json` | 暗号化済み SSH 管理者公開鍵 |
+| `hosts/mars/kentrino.sops.json` | kentrino の暗号化済み SSH 公開鍵 |
 | `modules/networking/` | 有線 DHCP とファイアウォール |
 | `modules/services/access.nix` | SSH、SOPS |
 | `modules/storage/` | 既存ミラーの組み立てとマウント |

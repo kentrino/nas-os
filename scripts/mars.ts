@@ -14,7 +14,7 @@ const STAGE_RE = /^\/root\/mars-config\.[A-Za-z0-9]{8}$/;
 function sshArgs(user: string, remoteCmd?: string): string[] {
   const args = [
     "-i",
-    `${homedir()}/.ssh/mars`,
+    `${homedir()}/.ssh/${user === "root" ? "mars_root" : "mars"}`,
     "-o",
     "IdentitiesOnly=yes",
     "-o",

@@ -1,7 +1,7 @@
 import { getContext } from "hacksh";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ensure, flake, host, keys, osDevice, sshKey, text } from "@/lib/io";
+import { ensure, flake, host, keys, osDevice, rootSshKey, text } from "@/lib/io";
 
 const system = "nixosConfigurations.mars.config";
 export const pubKey = (s: string) => s.trim().split(/\s+/).slice(0, 2).join(" ");
@@ -49,12 +49,12 @@ export async function checkConfig() {
     ["decrypt", "--output-type", "binary", join(host, "admin.sops.json")],
     { env },
   );
-  const admin = text(sshKey + ".pub");
+  const admin = text(rootSshKey + ".pub");
   ensure(
-    decrypted === admin.replace(/\r?\n$/, "") &&
+    decrypted.trimEnd() === admin.replace(/\r?\n$/, "") &&
       pubKey(
         (
-          await exec("ssh-keygen", ["-y", "-f", sshKey], {
+          await exec("ssh-keygen", ["-y", "-f", rootSshKey], {
             stdin: "inherit",
             stderr: "inherit",
           })

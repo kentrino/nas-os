@@ -23,6 +23,8 @@ assert
 assert builtins.sort builtins.lessThan accepts == builtins.sort builtins.lessThan expected;
 assert ssh.enable && !ssh.openFirewall && ssh.settings.AuthenticationMethods == "publickey";
 assert !ssh.settings.PasswordAuthentication && !ssh.settings.KbdInteractiveAuthentication;
+assert ssh.authorizedKeysFiles == [ "/run/secrets/mars-%u" ];
+assert c.sops.secrets.mars-root.sopsFile != c.sops.secrets.mars-kentrino.sopsFile;
 assert samba.global."map to guest" == "Never" && samba.global."hosts deny" == "ALL";
 assert builtins.all (name: samba.${name}."guest ok" == "no") [
   "volume1"

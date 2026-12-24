@@ -1,12 +1,12 @@
 # Tailscale と SSH・SMB のハードニング
 
-**未着手（2026-12-24 時点）** / 優先度: 中
+**対応中（2026-12-24 時点）** / 優先度: 中
 
 Tailscale 導入、LAN からの SSH・SMB 遮断、SSH の管理 Mac（`antares`）限定、公開鍵認証のみ、`sudo` のパスワード必須化は完了している。一方で、Tailscale 管理面・SSH の詳細設定・SMB 署名に追加のハードニング余地が残っている。
 
 ## 現状の確認ポイント
 
-- [nixos/modules/services/access.nix](../../nixos/modules/services/access.nix): `root` と `kentrino` が同じ公開鍵（`mars-admin`）を共有しており、秘密鍵漏洩時に `sudo` パスワードを迂回して直接 `root` ログインできる。また、SSH 転送機能の無効化が未設定。
+- [nixos/modules/services/access.nix](../../nixos/modules/services/access.nix): SSH 転送機能の無効化が未設定。
 - [nixos/modules/networking/default.nix](../../nixos/modules/networking/default.nix): `80,443,445` は Tailscale 全体に開放しており、家族端末と管理端末のアクセス範囲を Tailscale Grants 側でも絞る余地がある。
 - [nixos/modules/services/samba.nix](../../nixos/modules/services/samba.nix): SMB 署名は必須化されていない。また [.github/ci/security.nix](../../.github/ci/security.nix) の `guest ok == "no"` 検証対象に `family` / `personal` 共有を追加できる。
 - Tailscale 鍵の有効期限: `antares` / `mars` ともに **2027-06-21** に期限切れ予定。管理経路が Tailscale のみのため、期限切れで締め出されない対策が必要。
@@ -21,7 +21,7 @@ Tailscale 導入、LAN からの SSH・SMB 遮断、SSH の管理 Mac（`antares
 
 ### SSH
 
-- [ ] `root` と `kentrino` で SSH 鍵を分離する（または `PermitRootLogin = "no"` にしてリモート `sudo` 運用へ移行するかを判断する）
+- [x] `root` と `kentrino` の本番 SSH 鍵を分離する（2026-12-24、[鍵の運用](../keys.md)）
 - [ ] 不要な SSH 転送機能を無効化する（`AllowAgentForwarding = false`, `AllowTcpForwarding = false`, `X11Forwarding = false`, `PermitTunnel = false`）
 
 ### SMB・メディア分離

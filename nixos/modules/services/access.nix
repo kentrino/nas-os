@@ -4,7 +4,7 @@
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
   sops.age.sshKeyPaths = [];
   sops.gnupg.sshKeyPaths = [];
-  sops.secrets.mars-admin = {
+  sops.secrets.mars-root = {
     format = "binary";
     mode = "0400";
   };
@@ -31,7 +31,7 @@
     neededForUsers = true;
   };
   sops.secrets.mars-kentrino = {
-    sopsFile = config.sops.secrets.mars-admin.sopsFile;
+    sopsFile = ../../hosts/mars/kentrino.sops.json;
     format = "binary";
     owner = "kentrino";
     mode = "0400";
@@ -41,7 +41,6 @@
     enable = true;
     openFirewall = false;
     authorizedKeysFiles = lib.mkForce [
-      "/run/secrets/mars-admin"
       "/run/secrets/mars-%u"
     ];
     settings = {

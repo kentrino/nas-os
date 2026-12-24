@@ -13,7 +13,7 @@
 - NixOS 26.05、x86_64-linux、UEFI、systemd-boot。内蔵 `/dev/disk/by-id/nvme-eui.…` のみを GPT、EFI 1 GiB、残り ext4 のルートにする。ディスク暗号化と swap は未設定。
 - ホスト名は `mars`、有線 DHCP、Asia/Tokyo。SSH は root の公開鍵認証だけを許可する。初回は管理用 LAN で起動する。
 - 既存の HDD と RAID はこのフェーズでは使わない。RAID の自動組み立てを抑止する。
-- 本番用の [age 鍵](../../../docs/keys.md) で暗号化した SSH 公開鍵を sops-nix が `/run/secrets/mars-admin` に復号する。
+- 本番用の [age 鍵](../../../docs/keys.md) で暗号化した SSH 公開鍵を sops-nix が `/run/secrets/mars-root` に復号する。
 
 ## Mac での確認
 
@@ -65,7 +65,7 @@ ip=192.168.0.191
 導入後は NAS のコンソールで `sudo tailscale up --netfilter-mode=off --ssh=false --accept-dns=false` を実行し、kentrino.github で mars を承認する。以下の `ip` には `tailscale ip -4` の出力を指定し、antares から Tailscale 経由で接続する。本番環境では LAN からの SSH は通らない。antares を再登録した場合は導入前に `nixos/modules/networking/default.nix` の両アドレスを確認する。
 
 ```sh
-ssh -i ~/.ssh/mars -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
+ssh -i ~/.ssh/mars_root -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
 ```
 
 SOPS の復号失敗などでログインできない場合はレスキュー USB から起動し、内蔵ディスクの `/var/lib/sops-nix/key.txt` を確認する。SSH 接続、マウント、再起動を検証してから HDD の移行に進む。

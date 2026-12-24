@@ -30,4 +30,4 @@ SOPS の環境変数 `SOPS_AGE_KEY` は秘密鍵の内容を受け取る。ロ�
 
 ## 本番の SSH アクセス
 
-本番の root ログインには SOPS が復号した管理用公開鍵のみを使う。復号できない場合はレスキュー USB から起動し、内蔵ディスクの `/var/lib/sops-nix/key.txt` を確認する。
+本番の `root` は `~/.ssh/mars_root`（公開鍵は `admin.sops.json`）、`kentrino` は `~/.ssh/mars`（公開鍵は `kentrino.sops.json`）を使う。SOPS が各公開鍵を `/run/secrets/mars-<ユーザー名>` に復号する。レスキュー USB の root 鍵は引き続き `~/.ssh/mars` を使う。復号できない場合はレスキュー USB から起動し、内蔵ディスクの `/var/lib/sops-nix/key.txt` を確認する。

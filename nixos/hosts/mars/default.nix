@@ -17,7 +17,7 @@
       (builtins.fromJSON (builtins.readFile ./storage.local.json));
   };
 
-  sops.secrets.mars-admin.sopsFile = ./admin.sops.json;
+  sops.secrets.mars-root.sopsFile = ./admin.sops.json;
   sops.secrets.root-password = {
     sopsFile = ./root-password.sops.json;
     format = "binary";
