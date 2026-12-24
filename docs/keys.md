@@ -34,5 +34,5 @@ SOPS の環境変数 `SOPS_AGE_KEY` は秘密鍵の内容を受け取る。ロ�
 
 ## 自動更新・通知の ntfy.sh トピック
 
-- `nixos/hosts/mars/ntfy-trigger.sops.json`: CI から `mars` の自動更新を起動するトリガー専用トピック（GitHub Actions Secret `NTFY_TRIGGER_TOPIC` と同じ値）。
+- `nixos/hosts/mars/ntfy-trigger.sops.json`: CI から `mars` の自動更新を起動するトリガー専用トピック（GitHub Actions Secret `NTFY_OS_UPDATE_TRIGGER_TOPIC` と同じ値）。
 - `nixos/hosts/mars/ntfy-alert.sops.json`: `mars-notify` から運用者へ更新結果・異常を通知するアラート専用トピック（トリガー用とは分離）。

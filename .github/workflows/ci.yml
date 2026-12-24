@@ -154,13 +154,13 @@ jobs:
     steps:
       - name: Trigger mars auto-update via ntfy.sh
         env:
-          NTFY_TRIGGER_TOPIC: ${{ secrets.NTFY_TRIGGER_TOPIC }}
+          NTFY_OS_UPDATE_TRIGGER_TOPIC: ${{ secrets.NTFY_OS_UPDATE_TRIGGER_TOPIC }}
         run: |
-          if [[ -z "$NTFY_TRIGGER_TOPIC" ]]; then
-            echo "NTFY_TRIGGER_TOPIC is not set; skipping notification."
+          if [[ -z "$NTFY_OS_UPDATE_TRIGGER_TOPIC" ]]; then
+            echo "NTFY_OS_UPDATE_TRIGGER_TOPIC is not set; skipping notification."
             exit 0
           fi
-          if ! printf 'url = "https://ntfy.sh/%s"\n' "$NTFY_TRIGGER_TOPIC" \
+          if ! printf 'url = "https://ntfy.sh/%s"\n' "$NTFY_OS_UPDATE_TRIGGER_TOPIC" \
             | curl -fs --connect-timeout 10 --max-time 20 -X POST -d "update" -K - >/dev/null; then
             echo "Failed to send ntfy.sh trigger" >&2
             exit 1

@@ -31,7 +31,7 @@ HEAD の SHA 変化確認 → main 取得 → コミット署名検証 → ビ�
 
 - [x] GitHub Actions で週次の `flake.lock` 更新 PR を自動作成する
 - [x] GitHub Actions 自体のアクション依存関係（`.github/workflows/`）を定期更新する仕組み（Dependabot 等）を導入する
-- [x] 更新トリガー用の `ntfy.sh` トピックを発行し、GitHub Actions Secret（`NTFY_TRIGGER_TOPIC`）と `mars` の SOPS（例: `nixos/hosts/mars/ntfy-trigger.sops.json`）に登録する（アラート通知用トピックとは分離する）
+- [x] 更新トリガー用の `ntfy.sh` トピックを発行し、GitHub Actions Secret（`NTFY_OS_UPDATE_TRIGGER_TOPIC`）と `mars` の SOPS（例: `nixos/hosts/mars/ntfy-trigger.sops.json`）に登録する（アラート通知用トピックとは分離する）
 - [x] `main` の CI 成功後に `ntfy.sh` へ起動ノックを送信するステップを GitHub Actions に追加する
 - [x] `mars` 側（例: `nixos/modules/services/auto-update.nix`）に以下を構築する（`os-device.local` を維持しつつ、`boot` モード中心で安全に反映する）
   - `mars-update-listener.service`: `curl`（外向き SSE）で常駐し、受信時に本体を `start` するだけ
