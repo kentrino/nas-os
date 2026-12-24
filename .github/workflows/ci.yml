@@ -58,6 +58,11 @@ jobs:
 
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
+      - name: Lint GitHub Actions
+        run: |
+          pkgs="github:NixOS/nixpkgs/$(jq -er '.nodes.nixpkgs.locked.rev' nixos/flake.lock)"
+          nix shell "$pkgs#mise" -c mise run --continue-on-error actions:lint
+
       - name: Scan secrets and check Nix style
         env:
           RANGE: ${{ needs.changes.outputs.range }}

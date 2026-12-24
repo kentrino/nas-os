@@ -1,0 +1,14 @@
+[settings]
+disable_update_warning = true
+
+[tools]
+node = "26.15.1"
+python = "3.15.3"
+go = "1.27.5"
+antigravity-cli = "1.6.3"
+codex = "0.180.0"
+claude = "2.1.357"
+"github:0xff-ai/ael" = "0.2.0"
+"npm:@agentclientprotocol/claude-agent-acp" = "0.114.0"
+"npm:acpx" = "0.23.0"
+"pipx:semgrep" = "1.180.0"

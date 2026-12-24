@@ -9,7 +9,7 @@
     nixos-anywhere.url = "github:nix-community/nixos-anywhere";
     nixos-anywhere.inputs.nixpkgs.follows = "nixpkgs";
     nixos-anywhere.inputs.disko.follows = "disko";
-    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+    rex.url = "https://pkgs.superlogical.com/rex/nix/preview/1.1.0-preview.2.tar.gz";
     rex.inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { nixpkgs, disko, sops-nix, nixos-anywhere, rex, ... }: {
