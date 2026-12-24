@@ -51,6 +51,16 @@
 
   environment.systemPackages = with pkgs; [
     ethtool pciutils smartmontools nvme-cli lm_sensors efibootmgr jq
-    codex git gh ripgrep
+    codex git gh mise ripgrep
   ];
+
+  # Allow prebuilt dynamically-linked binaries installed by mise to run on NixOS.
+  programs.nix-ld.enable = true;
+
+  programs.bash.shellInit = ''
+    export PATH="$HOME/.local/share/mise/shims:$PATH"
+  '';
+  programs.bash.interactiveShellInit = ''
+    eval "$(mise activate bash)"
+  '';
 }
