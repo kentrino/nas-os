@@ -15,7 +15,12 @@ CI で NixOS フルビルド・セキュリティ回帰テストを検証
   ↓
 手動レビュー・マージ
   ↓
-mars の systemd timer が main を取得・コミット署名検証・ビルド
+GitHub Actions が ntfy.sh（トリガー専用トピック）へ POST
+  ↓
+mars の常駐リスナー（外向き SSE）が受信し、更新サービスを起動
+  （※ 取りこぼし保険として低頻度の systemd timer も併用）
+  ↓
+HEAD の SHA 変化確認 → main 取得 → コミット署名検証 → ビルド
   ↓
 変更種別に応じて次回起動用に登録（boot）または適用
   ↓
@@ -26,8 +31,13 @@ mars の systemd timer が main を取得・コミット署名検証・ビルド
 
 - [ ] GitHub Actions で週次の `flake.lock` 更新 PR を自動作成する
 - [ ] GitHub Actions 自体のアクション依存関係（`.github/workflows/`）を定期更新する仕組み（Dependabot 等）を導入する
-- [ ] `mars` 側に更新を取得・検証・適用する systemd timer を構築する（`os-device.local` を維持しつつ、`boot` モード中心で安全に反映する）
-- [ ] `mars` 側で信頼済み署名鍵によるコミット署名検証を必須化する（GitHub アカウント侵害時の root 権限奪取対策）
+- [ ] 更新トリガー用の `ntfy.sh` トピックを発行し、GitHub Actions Secret（`NTFY_TRIGGER_TOPIC`）と `mars` の SOPS（例: `nixos/hosts/mars/ntfy-trigger.sops.json`）に登録する（アラート通知用トピックとは分離する）
+- [ ] `main` の CI 成功後に `ntfy.sh` へ起動ノックを送信するステップを GitHub Actions に追加する
+- [ ] `mars` 側（例: `nixos/modules/services/auto-update.nix`）に以下を構築する（`os-device.local` を維持しつつ、`boot` モード中心で安全に反映する）
+  - `mars-update-listener.service`: `ntfy subscribe`（外向き SSE）で常駐し、受信時に本体を `start` するだけ
+  - `mars-auto-update.service`（`Type=oneshot`）: クールダウン確認 → `git ls-remote` で SHA 変化確認 → `git fetch` → 署名検証 → 適用 → 通知
+  - `mars-auto-update.timer`: SSE 切断時の取りこぼし拾い上げ用フォールバック（1日1回など）
+- [ ] `mars` 側で信頼済み署名鍵によるコミット署名検証を必須化する（SSE メッセージ自体は起動ノックとしてのみ扱い、GitHub アカウント侵害やトピック漏洩時の root 権限奪取を防ぐ）
 - [ ] 更新の成功・失敗および再起動待ちを通知する（[monitoring-and-alerts.md](monitoring-and-alerts.md) と連携）
 - [ ] 古い NixOS 世代の自動削除と Nix ストア GC を設定する
 
