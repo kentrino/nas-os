@@ -9,13 +9,16 @@
     nixos-anywhere.url = "github:nix-community/nixos-anywhere";
     nixos-anywhere.inputs.nixpkgs.follows = "nixpkgs";
     nixos-anywhere.inputs.disko.follows = "disko";
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+    rex.inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { nixpkgs, disko, sops-nix, nixos-anywhere, ... }: {
+  outputs = { nixpkgs, disko, sops-nix, nixos-anywhere, rex, ... }: {
     nixosConfigurations.mars = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
         disko.nixosModules.disko
         sops-nix.nixosModules.sops
+        rex.nixosModules.default
         ./hosts/mars
       ];
     };

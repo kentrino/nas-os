@@ -13,9 +13,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 5
+    outputs:
+      range: ${{ steps.changes.outputs.range }}
+      build: ${{ steps.changes.outputs.build }}
+      test: ${{ steps.changes.outputs.test }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,55 +46,86 @@ jobs:
             echo 'test=true' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
-        if: steps.changes.outputs.build == 'true'
+  lint:
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          primary-key: mars-linux-v1-${{ hashFiles('nixos/flake.lock', 'nixos/modules/storage/ugos*') }}
-          restore-prefixes-first-match: mars-linux-v1-
-          gc-max-store-size: 2G
+          persist-credentials: false
+          fetch-depth: 0
 
-      - name: Scan commits for secrets
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Scan secrets and check Nix style
         env:
-          RANGE: ${{ steps.changes.outputs.range }}
+          RANGE: ${{ needs.changes.outputs.range }}
+          TEST: ${{ needs.changes.outputs.test }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           pkgs="github:NixOS/nixpkgs/$(jq -er '.nodes.nixpkgs.locked.rev' nixos/flake.lock)"
-          echo "PKGS=$pkgs" >> "$GITHUB_ENV"
-          nix shell "$pkgs#gitleaks" -c gitleaks git --redact --log-opts="$RANGE"
+          if [[ "$TEST" == "true" ]]; then
+            nix shell "$pkgs#gitleaks" "$pkgs#statix" "$pkgs#deadnix" "$pkgs#nixfmt" -c bash -euo pipefail <<'EOF'
+              gitleaks git --redact --log-opts="$RANGE"
+              bash .github/ci/lint.sh
+          EOF
+          else
+            nix shell "$pkgs#gitleaks" -c gitleaks git --redact --log-opts="$RANGE"
+          fi
 
       - name: Evaluate flakes and security policy
-        if: steps.changes.outputs.test == 'true'
+        if: needs.changes.outputs.test == 'true'
         run: |
           nix flake check --no-update-lock-file --all-systems --no-build ./nixos
           nix eval --no-update-lock-file ./nixos#nixosConfigurations.mars.config --apply "$(cat .github/ci/security.nix)"
           nix flake check --no-update-lock-file --no-build ./migrate/rescue-usb
 
-      - name: Check Nix style
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        if: steps.changes.outputs.test == 'true'
-        run: nix shell "$PKGS#statix" "$PKGS#deadnix" "$PKGS#nixfmt" -c bash .github/ci/lint.sh
+  migrate-test:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.changes.outputs.test == 'true'
         with:
           node-version: 24
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.changes.outputs.test == 'true'
         with:
           package_json_file: migrate/package.json
           cache: true
           cache_dependency_path: migrate/pnpm-lock.yaml
       - name: Test migration CLI and storage modes
-        if: steps.changes.outputs.test == 'true'
         working-directory: migrate
         run: |
           pnpm install --frozen-lockfile --prefer-offline
           MARS_TEST_NIX=1 pnpm check
 
+  build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: mars-linux-v1-${{ hashFiles('nixos/flake.lock', 'nixos/modules/storage/ugos*') }}
+          restore-prefixes-first-match: mars-linux-v1-
+          gc-max-store-size: 2G
+
       - name: Build mars including UGOS patches
-        if: steps.changes.outputs.build == 'true'
         run: |
           config=./nixos#nixosConfigurations.mars.config
           nix build --no-link --no-update-lock-file --print-build-logs "$config.system.build.toplevel"
@@ -103,3 +138,60 @@ jobs:
           ' | jq -r '.[]' | while read -r path; do
             nix-store --realise "$path" --add-root "$RUNNER_TEMP/${path##*/}"
           done
+
+  checks:
+    needs: [changes, lint, migrate-test, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify required checks
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          MIGRATE_TEST_RESULT: ${{ needs.migrate-test.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "changes failed: $CHANGES_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$LINT_RESULT" != "success" ]]; then
+            echo "lint failed: $LINT_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$MIGRATE_TEST_RESULT" != "success" && "$MIGRATE_TEST_RESULT" != "skipped" ]]; then
+            echo "migrate-test failed: $MIGRATE_TEST_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$BUILD_RESULT" != "success" && "$BUILD_RESULT" != "skipped" ]]; then
+            echo "build failed: $BUILD_RESULT" >&2
+            exit 1
+          fi
+
+  notify-mars:
+    needs: [changes, lint, migrate-test, build]
+    if: |
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.build == 'true' &&
+      needs.lint.result == 'success' &&
+      (needs.migrate-test.result == 'success' || needs.migrate-test.result == 'skipped') &&
+      needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Trigger mars auto-update via ntfy.sh
+        env:
+          NTFY_OS_UPDATE_TRIGGER_TOPIC: ${{ secrets.NTFY_OS_UPDATE_TRIGGER_TOPIC }}
+        run: |
+          if [[ -z "$NTFY_OS_UPDATE_TRIGGER_TOPIC" ]]; then
+            echo "NTFY_OS_UPDATE_TRIGGER_TOPIC is not set; skipping notification."
+            exit 0
+          fi
+          if ! printf 'url = "https://ntfy.sh/%s"\n' "$NTFY_OS_UPDATE_TRIGGER_TOPIC" \
+            | curl -fs --connect-timeout 10 --max-time 20 -X POST -d "update" -K - >/dev/null; then
+            echo "Failed to send ntfy.sh trigger" >&2
+            exit 1
+          fi

@@ -13,7 +13,7 @@ Review the configuration and recovery options here. The checks never start the i
 - NixOS 26.05 on x86_64 Linux with UEFI and systemd-boot. GPT on `/dev/disk/by-id/nvme-eui.…` only, with a 1 GiB EFI partition and ext4 root in the remaining space. No disk encryption or swap is configured.
 - Hostname `mars`, wired DHCP, Asia/Tokyo. Only root SSH public-key login is enabled. Use a trusted management network.
 - Existing HDDs stay disconnected. Automatic RAID assembly is disabled.
-- sops-nix decrypts the admin SSH public key using the [production age identity](../../../docs/keys.md) and exposes it at `/run/secrets/mars-admin`.
+- sops-nix decrypts the admin SSH public key using the [production age identity](../../../docs/keys.md) and exposes it at `/run/secrets/mars-root`.
 
 ## Checks from the Mac
 
@@ -65,7 +65,7 @@ The wrapper stages the production age key via `--extra-files`. The administrator
 On the installed NAS console, run `sudo tailscale up --netfilter-mode=off --ssh=false --accept-dns=false`, authorize mars in kentrino.github and use `tailscale ip -4` as `ip` below. Connect from antares over Tailscale. The installed firewall blocks LAN SSH. If antares was re-enrolled, verify its addresses in `nixos/modules/networking/default.nix` before installation.
 
 ```sh
-ssh -i ~/.ssh/mars -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
+ssh -i ~/.ssh/mars_root -o IdentitiesOnly=yes -o HostKeyAlias=mars-nixos "root@$ip"
 ```
 
 If SOPS decryption or SSH login fails, boot the rescue USB and inspect the installed system’s `/var/lib/sops-nix/key.txt`. Check SSH access, mounts and reboot before storage migration.

@@ -14,7 +14,7 @@ const STAGE_RE = /^\/root\/mars-config\.[A-Za-z0-9]{8}$/;
 function sshArgs(user: string, remoteCmd?: string): string[] {
   const args = [
     "-i",
-    `${homedir()}/.ssh/mars`,
+    `${homedir()}/.ssh/${user === "root" ? "mars_root" : "mars"}`,
     "-o",
     "IdentitiesOnly=yes",
     "-o",
@@ -182,6 +182,16 @@ async function cmdStage(): Promise<void> {
   if (tarCode !== 0) fail(`local tar failed (exit ${tarCode})`);
   if (sshCode !== 0) fail(`remote untar failed (exit ${sshCode})`);
 
+  const nixosStatus = (await capture(["git", "status", "--porcelain", "--", "nixos"])).trim();
+  if (nixosStatus === "") {
+    const rev = (await capture(["git", "rev-parse", "HEAD"])).trim();
+    if (/^[0-9a-f]{40}$/.test(rev)) {
+      await marsAdmin(`printf '%s\\n' '${rev}' > '${stage}.rev'`);
+    }
+  } else {
+    console.log("note: nixos/ has uncommitted changes; apply will not update last-applied-sha");
+  }
+
   section("diff against /etc/nixos");
   const diffCode = await marsAdmin(`cd '${stage}' && diff -qr /etc/nixos .`, {
     allowExitCodes: [0, 1],
@@ -249,6 +259,19 @@ async function cmdApply(args: string[]): Promise<void> {
     );
     console.log('\nVerify the output above before rebooting with: mise run ssh -- systemctl reboot');
   }
+
+  await marsAdmin(
+    [
+      "set -e",
+      `if [ -f '${stage}.rev' ]; then`,
+      "  install -d -m 0700 /var/lib/mars-auto-update",
+      `  install -m 0600 '${stage}.rev' /var/lib/mars-auto-update/last-applied-sha`,
+      "  rm -f /var/lib/mars-auto-update/last-manual-sha /var/lib/mars-auto-update/last-failed-sha /var/lib/mars-auto-update/last-failed-at",
+      `  rm -f '${stage}.rev'`,
+      '  echo "recorded last-applied-sha: $(cat /var/lib/mars-auto-update/last-applied-sha)"',
+      "fi",
+    ].join("\n"),
+  );
 }
 
 async function cmdVerify(): Promise<void> {

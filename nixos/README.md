@@ -9,6 +9,7 @@ This flake is the long-lived configuration. Use [Phase 4](../migrate/src/install
 | `hosts/mars/default.nix` | Host settings, hardware, imports and storage stage |
 | `hosts/mars/disk.nix` | Only the internal NVMe, identified by its verified by-id path |
 | `hosts/mars/admin.sops.json` | Encrypted administrator public key |
+| `hosts/mars/kentrino.sops.json` | Encrypted SSH public key for kentrino |
 | `modules/networking/` | Wired DHCP and firewall |
 | `modules/services/access.nix` | SSH and SOPS |
 | `modules/storage/` | Assembly and mounting of existing mirrors |

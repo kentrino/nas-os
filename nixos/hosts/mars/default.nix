@@ -4,8 +4,10 @@
     ./disk.nix
     ../../modules/networking
     ../../modules/services/access.nix
+    ../../modules/services/auto-update.nix
     ../../modules/services/media.nix
     ../../modules/services/media-provision.nix
+    ../../modules/services/rex.nix
     ../../modules/services/samba.nix
     ../../modules/storage
   ];
@@ -17,7 +19,7 @@
       (builtins.fromJSON (builtins.readFile ./storage.local.json));
   };
 
-  sops.secrets.mars-admin.sopsFile = ./admin.sops.json;
+  sops.secrets.mars-root.sopsFile = ./admin.sops.json;
   sops.secrets.root-password = {
     sopsFile = ./root-password.sops.json;
     format = "binary";
@@ -29,6 +31,12 @@
   networking.hostName = "mars";
   time.timeZone = "Asia/Tokyo";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings.auto-optimise-store = true;
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
 
   boot.loader.systemd-boot = {
     enable = true;
@@ -43,5 +51,6 @@
 
   environment.systemPackages = with pkgs; [
     ethtool pciutils smartmontools nvme-cli lm_sensors efibootmgr jq
+    codex git gh ripgrep
   ];
 }
