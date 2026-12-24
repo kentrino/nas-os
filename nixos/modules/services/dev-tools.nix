@@ -13,9 +13,6 @@
     uv
   ];
 
-  # Allow prebuilt dynamically-linked binaries installed by mise to run on NixOS.
-  programs.nix-ld.enable = true;
-
   environment.etc."mise/config.toml".source = ./mise.toml;
 
   # Install into the same per-user data directory as the interactive shims.
@@ -25,7 +22,16 @@
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
     restartTriggers = [ ./mise.toml ];
-    path = with pkgs; [ git uv gnutar gzip xz unzip bash coreutils ];
+    path = with pkgs; [
+      git
+      uv
+      gnutar
+      gzip
+      xz
+      unzip
+      bash
+      coreutils
+    ];
     environment.MISE_GLOBAL_CONFIG_FILE = "/etc/mise/config.toml";
     serviceConfig = {
       Type = "oneshot";
@@ -36,10 +42,17 @@
     };
   };
 
-  programs.bash.shellInit = ''
-    export PATH="$HOME/.local/share/mise/shims:$PATH"
-  '';
-  programs.bash.interactiveShellInit = ''
-    eval "$(mise activate bash)"
-  '';
+  programs = {
+    # Allow prebuilt dynamically-linked binaries installed by mise to run on NixOS.
+    nix-ld.enable = true;
+
+    bash = {
+      shellInit = ''
+        export PATH="$HOME/.local/share/mise/shims:$PATH"
+      '';
+      interactiveShellInit = ''
+        eval "$(mise activate bash)"
+      '';
+    };
+  };
 }
