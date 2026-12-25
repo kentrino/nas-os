@@ -6,6 +6,7 @@ disable_update_warning = true
 node = "26.15.1"
 python = "3.15.3"
 go = "1.27.5"
+7zip = "26.06"
 antigravity-cli = "1.6.3"
 codex = "0.180.0"
 claude = "2.1.357"
