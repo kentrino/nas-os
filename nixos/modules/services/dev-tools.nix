@@ -3,9 +3,11 @@
   environment.systemPackages = with pkgs; [
     apm-cli
     codegraph
+    gcc
     gh
     gitleaks
     mise
+    pkg-config
     ripgrep
     shellcheck
     shfmt
@@ -22,6 +24,7 @@
     after = [ "network-online.target" ];
     restartTriggers = [ ./mise.toml ];
     path = with pkgs; [
+      curl
       gcc
       git
       uv
