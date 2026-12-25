@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   environment.systemPackages = with pkgs; [
     apm-cli
@@ -23,6 +23,7 @@
     after = [ "network-online.target" ];
     restartTriggers = [ ./mise.toml ];
     path = with pkgs; [
+      gcc
       git
       uv
       gnutar
@@ -32,7 +33,10 @@
       bash
       coreutils
     ];
-    environment.MISE_GLOBAL_CONFIG_FILE = "/etc/mise/config.toml";
+    environment = {
+      MISE_GLOBAL_CONFIG_FILE = "/etc/mise/config.toml";
+      inherit (config.environment.variables) NIX_LD NIX_LD_LIBRARY_PATH;
+    };
     serviceConfig = {
       Type = "oneshot";
       User = "kentrino";

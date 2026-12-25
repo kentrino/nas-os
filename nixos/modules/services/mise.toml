@@ -1,4 +1,5 @@
 [settings]
+all_compile = false
 disable_update_warning = true
 
 [tools]
