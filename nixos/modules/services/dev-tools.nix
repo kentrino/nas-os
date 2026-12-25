@@ -4,7 +4,6 @@
     apm-cli
     codegraph
     gh
-    git
     gitleaks
     mise
     ripgrep
@@ -47,6 +46,17 @@
   };
 
   programs = {
+    git = {
+      enable = true;
+      config = {
+        init.defaultBranch = "main";
+        user = {
+          name = "kentrino";
+          email = "kento@hane.dad";
+        };
+      };
+    };
+
     # Allow prebuilt dynamically-linked binaries installed by mise to run on NixOS.
     nix-ld.enable = true;
 
