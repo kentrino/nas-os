@@ -187,9 +187,9 @@ in
       set -euo pipefail
       ${lib.optionalString volume1Writable ''
         install -d -m 0755 -o root -g root /volume1/media
-        ${lib.concatMapStringsSep "\n" (d: "install -d -m 0750 -o kentrino -g family ${lib.escapeShellArg d}") familyReadOnlyDirs}
+        ${lib.concatMapStringsSep "\n" (d: "install -d -m 2750 -o kentrino -g family ${lib.escapeShellArg d}") familyReadOnlyDirs}
         ${lib.concatMapStringsSep "\n" (d: "install -d -m 2770 -o kentrino -g family ${lib.escapeShellArg d}") familyWritableDirs}
-        ${lib.concatMapStringsSep "\n" (d: "install -d -m 0750 -o kentrino -g media ${lib.escapeShellArg d}") personalDirs}
+        ${lib.concatMapStringsSep "\n" (d: "install -d -m 2750 -o kentrino -g media ${lib.escapeShellArg d}") personalDirs}
         install -d -m 0750 -o immich -g immich /volume1/immich
       ''}
       ${lib.optionalString volume2Writable ''

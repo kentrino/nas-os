@@ -3,10 +3,11 @@
   environment.systemPackages = with pkgs; [
     apm-cli
     codegraph
+    gcc
     gh
-    git
     gitleaks
     mise
+    pkg-config
     ripgrep
     shellcheck
     shfmt
@@ -23,6 +24,7 @@
     after = [ "network-online.target" ];
     restartTriggers = [ ./mise.toml ];
     path = with pkgs; [
+      curl
       gcc
       git
       uv
@@ -47,6 +49,17 @@
   };
 
   programs = {
+    git = {
+      enable = true;
+      config = {
+        init.defaultBranch = "main";
+        user = {
+          name = "kentrino";
+          email = "kento@hane.dad";
+        };
+      };
+    };
+
     # Allow prebuilt dynamically-linked binaries installed by mise to run on NixOS.
     nix-ld.enable = true;
 
